@@ -16,6 +16,7 @@ import '../services/rest_alerts.dart';
 import '../services/speech_source.dart';
 import '../strings.dart';
 import 'calendar.dart';
+import 'micro_classifier.dart';
 import 'rules.dart';
 import 'voice_commands.dart';
 
@@ -643,6 +644,11 @@ class AppState extends ChangeNotifier {
       case 'hapticFeedback':
         settings = settings.copyWith(hapticFeedback: !settings.hapticFeedback);
         break;
+      case 'autoMicroClassifier':
+        settings = settings.copyWith(
+          autoMicroClassifier: !settings.autoMicroClassifier,
+        );
+        break;
     }
     unawaited(persist());
     showToast('Updated $key preference', kind: ToastKind.info);
@@ -1248,7 +1254,7 @@ class AppState extends ChangeNotifier {
   WorkoutSession? finishActiveWorkout() {
     if (activeWorkout.sets.isEmpty) {
       showToast(
-        'Log at least one set before finishing your workout.',
+        AfStrings.workoutFinishEmptyToast,
         kind: ToastKind.info,
       );
       return null;
@@ -1270,6 +1276,23 @@ class AppState extends ChangeNotifier {
     final String nowIso = now.toUtc().toIso8601String();
     final List<String> methodList = methods.toList(growable: false);
 
+    // A full workout that falls well short of its program can be saved as a
+    // micro session when the user enabled the classifier in Preferences. The
+    // draft keeps its original sessionType so the next workout starts full.
+    final Program? plannedProgram = programs
+        .where((Program p) => p.id == activeWorkout.programId)
+        .firstOrNull;
+    final bool autoMicro = activeWorkout.sessionType == 'full' &&
+        shouldAutoClassifyMicro(
+          enabled: settings.autoMicroClassifier,
+          programId: activeWorkout.programId,
+          plannedExercises:
+              plannedProgram?.exercises ?? activeWorkout.exercises,
+          loggedSets: activeWorkout.sets,
+          history: history,
+        );
+    final String sessionType = autoMicro ? 'micro' : activeWorkout.sessionType;
+
     final WorkoutSession session = WorkoutSession(
       id: 's_${DateTime.now().millisecondsSinceEpoch}',
       userId: SeedData.userId,
@@ -1278,7 +1301,7 @@ class AppState extends ChangeNotifier {
       // per-program progression graph.
       programId:
           activeWorkout.programId == 'p_empty' ? '' : activeWorkout.programId,
-      type: activeWorkout.sessionType,
+      type: sessionType,
       dateLabel: label,
       dayOfMonth: now.day,
       startedAtUtc: nowIso,
@@ -1309,7 +1332,7 @@ class AppState extends ChangeNotifier {
     _applyProgression(
       programId: activeWorkout.programId,
       sets: activeWorkout.sets,
-      sessionType: activeWorkout.sessionType,
+      sessionType: sessionType,
     );
 
     activeWorkout = activeWorkout.copyWith(sets: <LoggedSet>[]);
@@ -1317,6 +1340,9 @@ class AppState extends ChangeNotifier {
     _endRest();
     unawaited(persist());
     notifyListeners();
+    if (autoMicro) {
+      showToast(AfStrings.workoutAutoMicroToast, kind: ToastKind.info);
+    }
     return session;
   }
 

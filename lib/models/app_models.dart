@@ -149,6 +149,7 @@ class AppSettings with RecordEnvelope {
     required this.lockscreenWidget,
     required this.bellSound,
     required this.restNotifications,
+    required this.autoMicroClassifier,
     required this.createdAtUtc,
     required this.updatedAtUtc,
     this.deletedAtUtc,
@@ -162,6 +163,11 @@ class AppSettings with RecordEnvelope {
   final bool lockscreenWidget;
   final bool bellSound;
   final bool restNotifications;
+
+  /// Whether finishing a workout that matches the micro-session rule saves it
+  /// as a micro session. Off by default; the user enables it in Preferences.
+  final bool autoMicroClassifier;
+
   final String createdAtUtc;
   final String updatedAtUtc;
   final String? deletedAtUtc;
@@ -177,6 +183,7 @@ class AppSettings with RecordEnvelope {
       lockscreenWidget: true,
       bellSound: true,
       restNotifications: true,
+      autoMicroClassifier: false,
       createdAtUtc: now,
       updatedAtUtc: now,
     );
@@ -189,6 +196,7 @@ class AppSettings with RecordEnvelope {
     bool? lockscreenWidget,
     bool? bellSound,
     bool? restNotifications,
+    bool? autoMicroClassifier,
   }) {
     return AppSettings(
       id: id,
@@ -199,6 +207,7 @@ class AppSettings with RecordEnvelope {
       lockscreenWidget: lockscreenWidget ?? this.lockscreenWidget,
       bellSound: bellSound ?? this.bellSound,
       restNotifications: restNotifications ?? this.restNotifications,
+      autoMicroClassifier: autoMicroClassifier ?? this.autoMicroClassifier,
       createdAtUtc: createdAtUtc,
       updatedAtUtc: _nowIso(),
       deletedAtUtc: deletedAtUtc,
@@ -214,6 +223,7 @@ class AppSettings with RecordEnvelope {
         'lockscreenWidget': lockscreenWidget,
         'bellSound': bellSound,
         'restNotifications': restNotifications,
+        'autoMicroClassifier': autoMicroClassifier,
         'createdAtUtc': createdAtUtc,
         'updatedAtUtc': updatedAtUtc,
         'deletedAtUtc': deletedAtUtc,
@@ -228,6 +238,7 @@ class AppSettings with RecordEnvelope {
         lockscreenWidget: json['lockscreenWidget'] == true,
         bellSound: json['bellSound'] == true,
         restNotifications: json['restNotifications'] == true,
+        autoMicroClassifier: json['autoMicroClassifier'] == true,
         createdAtUtc: (json['createdAtUtc'] ?? _nowIso()).toString(),
         updatedAtUtc: (json['updatedAtUtc'] ?? _nowIso()).toString(),
         deletedAtUtc: json['deletedAtUtc']?.toString(),

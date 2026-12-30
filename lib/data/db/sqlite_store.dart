@@ -111,6 +111,8 @@ class SqliteStore implements AtomFitStore {
       'lockscreenWidget': (settings['lockscreen_widget'] as int? ?? 1) == 1,
       'bellSound': (settings['bell_sound'] as int? ?? 1) == 1,
       'restNotifications': (settings['rest_notifications'] as int? ?? 1) == 1,
+      'autoMicroClassifier':
+          (settings['auto_micro_classifier'] as int? ?? 0) == 1,
       'createdAtUtc': (settings['created_at_utc'] ?? '').toString(),
       'updatedAtUtc': (settings['updated_at_utc'] ?? '').toString(),
       'deletedAtUtc': settings['deleted_at_utc'],
@@ -191,6 +193,15 @@ class SqliteStore implements AtomFitStore {
         return stored is int ? stored == 1 : true;
       }
 
+      /// Like [flag] but a value that is missing from both the document and
+      /// the stored row falls back to `false` (opt-in settings).
+      bool flagOff(String key, String column) {
+        final Object? value = settings[key];
+        if (value is bool) return value;
+        final Object? stored = storedSettings[column];
+        return stored is int && stored == 1;
+      }
+
       bool documentFlag(String key, String column, {bool fallback = false}) {
         final Object? value = document[key];
         if (value is bool) return value;
@@ -214,6 +225,8 @@ class SqliteStore implements AtomFitStore {
           'bell_sound': flag('bellSound', 'bell_sound') ? 1 : 0,
           'rest_notifications':
               flag('restNotifications', 'rest_notifications') ? 1 : 0,
+          'auto_micro_classifier':
+              flagOff('autoMicroClassifier', 'auto_micro_classifier') ? 1 : 0,
           'is_dark_mode': documentFlag('isDarkMode', 'is_dark_mode') ? 1 : 0,
           'is_logged_in': documentFlag('isLoggedIn', 'is_logged_in') ? 1 : 0,
           'current_account_id': currentAccountId,

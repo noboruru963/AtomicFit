@@ -149,6 +149,7 @@ CREATE TABLE settings (
   lockscreen_widget INTEGER NOT NULL DEFAULT 1,
   bell_sound INTEGER NOT NULL DEFAULT 1,
   rest_notifications INTEGER NOT NULL DEFAULT 1,
+  auto_micro_classifier INTEGER NOT NULL DEFAULT 0,
   is_dark_mode INTEGER NOT NULL DEFAULT 0,
   is_logged_in INTEGER NOT NULL DEFAULT 0,
   current_account_id TEXT,
@@ -187,6 +188,8 @@ const List<String> kCreateIndexes = <String>[
 /// * step 2 — adds the personal workout note to `sessions`.
 /// * step 3 — adds `program_id` to `sessions` (program progression graphs) and
 ///   backfills it from the program name for sessions logged before it existed.
+/// * step 4 — adds `auto_micro_classifier` to `settings` (Preferences toggle,
+///   off by default for existing installs).
 ///
 /// A fresh install runs only [kCreateStatements], so any column added by a
 /// later step must also exist in the matching `CREATE TABLE` above.
@@ -252,6 +255,13 @@ UPDATE sessions
    AND type != 'stitched'
    AND deleted_at_utc IS NULL
 ''',
+  ],
+
+  // Step 5 — Preferences toggle for the automatic micro session classifier.
+  // Existing installs start with the option off, so their behaviour is
+  // unchanged until the user turns it on.
+  <String>[
+    "ALTER TABLE settings ADD COLUMN auto_micro_classifier INTEGER NOT NULL DEFAULT 0",
   ],
 ];
 

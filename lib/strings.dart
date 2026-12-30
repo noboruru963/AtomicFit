@@ -329,6 +329,11 @@ class AfStrings {
   static const String lockWidgetEmpty =
       'Start a workout to use the lock screen widget.';
   static const String workoutFinish = 'Finish Workout';
+  static const String workoutFinishConfirmTitle = 'Finish workout?';
+  static const String workoutFinishConfirmBody =
+      'Your logged sets will be saved to History.';
+  static const String workoutFinishConfirmAction = 'Finish Workout';
+  static const String workoutAutoMicroToast = 'Saved as a micro session.';
   static const String workoutSetNumber = 'Set {number}';
   static const String workoutSetSummary = '{kg} kg × {reps} reps';
   static const String workoutVoicePlaceholder = 'type a command';
@@ -555,6 +560,12 @@ class AfStrings {
   static const String settingsLightMode = '☀️ Light Mode';
   static const String settingsDarkMode = '🌙 Dark Mode';
   static const String settingsDevice = 'Device, Timer & Sensor Preferences';
+  static const String settingsAutoMicroTitle =
+      'Automatic micro session classifier';
+  static const String settingsAutoMicroDesc =
+      'Save a finished workout as a micro session when it has fewer sets than '
+      'planned, its exercises do not match the plan, and its volume is more '
+      'than 500 kg below your last session of the same program.';
   static const String settingsBellTitle = 'Timer Completion Bell Sound';
   static const String settingsBellDesc =
       'Play a bell chime when the rest timer reaches 00:00';

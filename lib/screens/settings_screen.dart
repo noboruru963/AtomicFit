@@ -313,6 +313,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           AfSettingRow(
+            title: AfStrings.settingsAutoMicroTitle,
+            description: AfStrings.settingsAutoMicroDesc,
+            trailing: AfToggle(
+              value: state.settings.autoMicroClassifier,
+              onChanged: (_) =>
+                  state.toggleDeviceSetting('autoMicroClassifier'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          AfSettingRow(
             title: AfStrings.settingsBellTitle,
             description: AfStrings.settingsBellDesc,
             trailing: AfToggle(
