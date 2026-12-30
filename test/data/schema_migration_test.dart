@@ -170,5 +170,62 @@ void main() {
       );
       await upgraded.close();
     });
+
+    test('adds program_id and backfills it from the program name', () async {
+      // A database from before the progression graphs: no program_id column.
+      final Database old = await databaseFactoryFfi.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (Database db, int version) async {
+            for (final String statement in kCreateStatements) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+
+      const String stamp = '2026-10-18T00:00:00.000Z';
+      for (final String id in <String>['p_push', 'p_pull']) {
+        await old.insert('programs', <String, Object?>{
+          'id': id,
+          'name': id == 'p_push' ? 'Push Day' : 'Pull Day',
+          'created_at_utc': stamp,
+          'updated_at_utc': stamp,
+        });
+      }
+      Future<void> session(String id, String name, String type) async {
+        await old.insert('sessions', <String, Object?>{
+          'id': id,
+          'name': name,
+          'type': type,
+          'created_at_utc': stamp,
+          'updated_at_utc': stamp,
+        });
+      }
+
+      await session('s1', 'Push Day', 'full');
+      await session('s2', 'Pull Day (Quick Micro)', 'micro');
+      await session('s3', 'Push Day', 'stitched');
+      await session('s4', 'Evening walk', 'full');
+      await old.execute('ALTER TABLE sessions DROP COLUMN program_id');
+      await old.close();
+
+      final AppDatabase upgraded =
+          AppDatabase(factory: databaseFactoryFfi, path: dbPath);
+      final Database db = await upgraded.database;
+      final List<Map<String, Object?>> rows =
+          await db.query('sessions', orderBy: 'id');
+      Map<String, Object?> byId(String id) =>
+          rows.firstWhere((Map<String, Object?> row) => row['id'] == id);
+
+      expect(byId('s1')['program_id'], 'p_push');
+      expect(byId('s2')['program_id'], 'p_pull');
+      // Stitched parents reference children and never belong to a program.
+      expect(byId('s3')['program_id'], '');
+      // A session with no matching program stays unattributed.
+      expect(byId('s4')['program_id'], '');
+      await upgraded.close();
+    });
   });
 }

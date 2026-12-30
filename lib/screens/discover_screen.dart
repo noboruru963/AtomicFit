@@ -179,6 +179,44 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     Navigator.of(context).pushNamed(AfScreen.discoverDetail);
   }
 
+  /// Asks for confirmation (F-17) before deleting a custom exercise.
+  Future<void> _confirmDeleteExercise(Exercise exercise) async {
+    final AppState state = AfAppScope.read(context);
+    final String name =
+        exercise.nameEn.isEmpty ? exercise.name : exercise.nameEn;
+    await AfDialog.show<void>(
+      context,
+      title: AfStrings.fill(
+        AfStrings.discoverDeleteTitle,
+        <String, Object?>{'name': name},
+      ),
+      body: Text(
+        AfStrings.fill(
+          AfStrings.discoverDeleteBody,
+          <String, Object?>{'name': name},
+        ),
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      actions: <Widget>[
+        AfButton(
+          label: AfStrings.cancel,
+          variant: AfButtonVariant.secondary,
+          size: AfButtonSize.compact,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AfButton(
+          label: AfStrings.delete,
+          variant: AfButtonVariant.danger,
+          size: AfButtonSize.compact,
+          onPressed: () {
+            Navigator.of(context).pop();
+            state.deleteCustomExercise(exercise.id);
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AfTokens t = context.af;
@@ -352,6 +390,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         exercise: exercise,
                         onOpen: () => _openDetail(exercise),
                         onAdd: () => _addToWorkout(exercise),
+                        onDelete: exercise.isCustom
+                            ? () => _confirmDeleteExercise(exercise)
+                            : null,
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -427,11 +468,15 @@ class _ExerciseCard extends StatelessWidget {
     required this.exercise,
     required this.onOpen,
     required this.onAdd,
+    this.onDelete,
   });
 
   final Exercise exercise;
   final VoidCallback onOpen;
   final VoidCallback onAdd;
+
+  /// Set only for user-created exercises, which may be deleted.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -513,6 +558,19 @@ class _ExerciseCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (exercise.isCustom && onDelete != null) ...<Widget>[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: onDelete,
+                  tooltip: AfStrings.discoverDeleteTooltip,
+                  icon: Icon(Icons.delete_outline, size: 20, color: t.danger),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
             ],
           ),
           if (description.isNotEmpty) ...<Widget>[

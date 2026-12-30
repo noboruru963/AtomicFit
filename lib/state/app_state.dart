@@ -126,7 +126,6 @@ class AppState extends ChangeNotifier {
   bool showQuizBannerOnHome = true;
   int quizStepIndex = 0;
   final Map<String, String> quizAnswers = <String, String>{};
-  String programsFilter = 'All';
   String catalogueFilter = 'All';
   String catalogueSearch = '';
   String historyFilter = 'All';
@@ -1275,6 +1274,10 @@ class AppState extends ChangeNotifier {
       id: 's_${DateTime.now().millisecondsSinceEpoch}',
       userId: SeedData.userId,
       name: activeWorkout.sessionName,
+      // An empty workout is not tied to a program, so it stays out of the
+      // per-program progression graph.
+      programId:
+          activeWorkout.programId == 'p_empty' ? '' : activeWorkout.programId,
       type: activeWorkout.sessionType,
       dateLabel: label,
       dayOfMonth: now.day,
@@ -1991,6 +1994,72 @@ class AppState extends ChangeNotifier {
     return exercise;
   }
 
+  /// Removes a user-created exercise from Discover, from every program and
+  /// from the active workout draft.
+  ///
+  /// Seeded catalogue exercises cannot be deleted: the prototype keeps them
+  /// available for every program. History is left untouched, so sets that
+  /// were already logged stay in their sessions. The catalogue row is soft
+  /// deleted through [ExerciseRepository.softDelete].
+  ///
+  /// Returns whether anything was removed.
+  bool deleteCustomExercise(String exerciseId) {
+    final Exercise? target =
+        catalogue.where((Exercise e) => e.id == exerciseId).firstOrNull;
+    if (target == null || !target.isCustom) {
+      showToast(AfStrings.discoverDeleteNotCustom, kind: ToastKind.info);
+      return false;
+    }
+
+    final String lowerName = target.name.trim().toLowerCase();
+    bool isTarget(ProgramExercise exercise) =>
+        exercise.exerciseId == exerciseId ||
+        exercise.name.trim().toLowerCase() == lowerName;
+
+    catalogue = catalogue
+        .where((Exercise e) => e.id != exerciseId)
+        .toList(growable: false);
+
+    programs = programs.map((Program program) {
+      final List<ProgramExercise> kept =
+          program.exercises.where((ProgramExercise e) => !isTarget(e)).toList();
+      if (kept.length == program.exercises.length) return program;
+      return program.copyWith(exercises: kept);
+    }).toList(growable: false);
+
+    final List<ProgramExercise> workoutExercises = activeWorkout.exercises
+        .where((ProgramExercise e) => !isTarget(e))
+        .toList(growable: false);
+    if (workoutExercises.length != activeWorkout.exercises.length) {
+      final bool wasCurrent =
+          activeWorkout.currentExercise.trim().toLowerCase() == lowerName;
+      final ProgramExercise? next =
+          workoutExercises.isEmpty ? null : workoutExercises.first;
+      activeWorkout = activeWorkout.copyWith(
+        exercises: workoutExercises,
+        currentExercise:
+            wasCurrent ? (next?.name ?? '') : activeWorkout.currentExercise,
+        weightInput: wasCurrent
+            ? (next == null ? '0' : _weightText(next))
+            : activeWorkout.weightInput,
+        repsInput: wasCurrent ? (next?.reps ?? 10) : activeWorkout.repsInput,
+      );
+    }
+
+    final ExerciseRepository? repository = _exercises;
+    if (repository != null) {
+      unawaited(repository.softDelete(exerciseId));
+    }
+    unawaited(persist());
+    notifyListeners();
+    showToast(
+      AfStrings.fill(AfStrings.discoverDeletedToast, <String, Object?>{
+        'name': target.name,
+      }),
+    );
+    return true;
+  }
+
   // ---------------------------------------------------------------- profile
 
   void saveProfile({
@@ -2038,11 +2107,6 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------------ misc
-
-  void setProgramsFilter(String filter) {
-    programsFilter = filter;
-    notifyListeners();
-  }
 
   void setCatalogueFilter(String filter) {
     catalogueFilter = filter;

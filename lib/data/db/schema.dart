@@ -106,6 +106,7 @@ CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL DEFAULT '',
+  program_id TEXT NOT NULL DEFAULT '',
   type TEXT NOT NULL DEFAULT 'full',
   date_label TEXT NOT NULL DEFAULT '',
   day_of_month INTEGER NOT NULL DEFAULT 1,
@@ -184,6 +185,8 @@ const List<String> kCreateIndexes = <String>[
 /// * step 0 — creates every table (see [kCreateStatements]).
 /// * step 1 — BA-011, renames the back exercise to "Lat pulldown".
 /// * step 2 — adds the personal workout note to `sessions`.
+/// * step 3 — adds `program_id` to `sessions` (program progression graphs) and
+///   backfills it from the program name for sessions logged before it existed.
 ///
 /// A fresh install runs only [kCreateStatements], so any column added by a
 /// later step must also exist in the matching `CREATE TABLE` above.
@@ -224,6 +227,31 @@ UPDATE app_state
   // on the session. Older rows read back as "no note" thanks to the default.
   <String>[
     "ALTER TABLE sessions ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+  ],
+
+  // Step 4 — sessions remember the program they came from so the Progression
+  // view can chart one program. Existing rows keep the program whose name
+  // matches the session name (or its "Name (…)" prefix, as in the seeded
+  // micro sessions); anything else stays unattributed and simply does not
+  // appear in program graphs.
+  <String>[
+    "ALTER TABLE sessions ADD COLUMN program_id TEXT NOT NULL DEFAULT ''",
+    '''
+UPDATE sessions
+   SET program_id = COALESCE(
+     (SELECT id FROM programs
+       WHERE programs.name = sessions.name
+         AND programs.deleted_at_utc IS NULL
+       LIMIT 1),
+     (SELECT id FROM programs
+       WHERE sessions.name LIKE programs.name || ' (%'
+         AND programs.deleted_at_utc IS NULL
+       LIMIT 1),
+     '')
+ WHERE program_id = ''
+   AND type != 'stitched'
+   AND deleted_at_utc IS NULL
+''',
   ],
 ];
 

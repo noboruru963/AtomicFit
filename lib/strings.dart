@@ -202,7 +202,7 @@ class AfStrings {
   static const String programsNoExercises =
       'No exercises yet. Add exercises during workout.';
   static const String programsEmpty =
-      'No programs in this category yet. Click "+ New Program" to build one!';
+      'No programs yet. Click "+ New Program" to build one!';
   static const String programsDeleteTitle = 'Delete "{name}"?';
   static const String programsDeleteBody =
       'Are you sure you want to permanently delete {name}? This action will '
@@ -239,6 +239,42 @@ class AfStrings {
   static const String programsNameRequired = 'Please enter a program name.';
   static const String programsExerciseRequired =
       'Please select at least one exercise from Discover.';
+
+  // Programs sections: My programs / Pre-existing programs / Progression
+  static const String programsSectionMine = 'My programs';
+  static const String programsSectionPreExisting = 'Pre-existing programs';
+  static const String programsSectionProgression = 'Progression';
+  static const String programsProgress = 'Progress';
+  static const String programsPreExistingIntro =
+      'Ready-made programs you can add to your plans. New programs will be '
+      'listed here as they become available.';
+  static const String programsPreExistingEmptyTitle =
+      'No pre-existing programs yet';
+  static const String programsPreExistingEmptyBody =
+      'This library is empty for now. Check back later for ready-made plans.';
+  static const String programsProgressionByExercise = 'By exercise';
+  static const String programsProgressionByProgram = 'By program';
+  static const String programsProgressionExerciseLabel = 'Exercise';
+  static const String programsProgressionProgramLabel = 'Program';
+  static const String programsProgressionWindowRecent = 'Last 12';
+  static const String programsProgressionWindowAll = 'All';
+  static const String programsProgressionMetricHint =
+      'Volume per session: weight × reps (kg)';
+  static const String programsProgressionEmpty =
+      'No workouts logged yet. Finish a workout to see your progression here.';
+  static const String programsProgressionNoExerciseData =
+      'No logged sets for "{name}" yet.';
+  static const String programsProgressionNoProgramData =
+      'No workouts logged for "{name}" yet.';
+  static const String programsProgressionLatest = 'Latest: {volume} kg';
+  static const String programsProgressionChange =
+      '{delta} kg vs previous session';
+  static const String programsProgressionSessions = '{count} sessions shown';
+  static const String programsProgressionChartSemantics =
+      'Progression chart for {name}: {count} sessions, from {first} kg to '
+      '{last} kg.';
+  static const String programsProgressionNoPrograms =
+      'No programs to chart yet. Create a program in My programs first.';
 
   // ------------------------------------------------------------ active workout
   static const String workoutCurrentExercise = 'Current Exercise';
@@ -606,6 +642,15 @@ class AfStrings {
   static const String discoverTargetMuscles = 'Target: {muscles}';
   static const String discoverRepDbFooter = 'Exercise data by';
   static const String discoverRepDbLink = 'RepDB (repdb.co)';
+  static const String discoverDeleteTooltip = 'Delete custom exercise';
+  static const String discoverDeleteTitle = 'Delete "{name}"?';
+  static const String discoverDeleteBody =
+      'This removes "{name}" from Discover and from every program that uses '
+      'it. Your logged history stays.';
+  static const String discoverDeletedToast =
+      'Removed "{name}" from your exercises and programs.';
+  static const String discoverDeleteNotCustom =
+      'Only custom exercises can be deleted.';
 
   // ------------------------------------------------- exercise detail (new)
   static const String titleExerciseGuide = 'Exercise Guide';

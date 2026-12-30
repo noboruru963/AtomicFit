@@ -749,6 +749,7 @@ class WorkoutSession with RecordEnvelope {
     required this.setsDetail,
     required this.createdAtUtc,
     required this.updatedAtUtc,
+    this.programId = '',
     this.note = '',
     this.children = const <WorkoutSession>[],
     this.deletedAtUtc,
@@ -757,6 +758,10 @@ class WorkoutSession with RecordEnvelope {
   final String id;
   final String userId;
   final String name;
+
+  /// The program the workout was started from, or empty for an empty workout
+  /// and for stitched parents (their children keep their own program).
+  final String programId;
 
   /// `full` | `micro` | `stitched`. See [isMicro] / [isStitched].
   final String type;
@@ -801,6 +806,7 @@ class WorkoutSession with RecordEnvelope {
         id: id,
         userId: userId,
         name: name,
+        programId: programId,
         type: type,
         dateLabel: dateLabel,
         dayOfMonth: dayOfMonth,
@@ -822,6 +828,7 @@ class WorkoutSession with RecordEnvelope {
         'id': id,
         'userId': userId,
         'name': name,
+        'programId': programId,
         'type': type,
         'dateLabel': dateLabel,
         'dayOfMonth': dayOfMonth,
@@ -843,6 +850,7 @@ class WorkoutSession with RecordEnvelope {
         id: (json['id'] ?? '').toString(),
         userId: (json['userId'] ?? 'u_alex_01').toString(),
         name: (json['name'] ?? 'Workout').toString(),
+        programId: (json['programId'] ?? '').toString(),
         type: (json['type'] ?? 'full').toString(),
         dateLabel: (json['dateLabel'] ?? '').toString(),
         dayOfMonth: _toInt(json['dayOfMonth'], 1),

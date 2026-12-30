@@ -302,6 +302,7 @@ class SeedData {
       required int setsCount,
       required List<String> methods,
       required List<LoggedSet> sets,
+      String programId = '',
       List<WorkoutSession> children = const <WorkoutSession>[],
     }) {
       final String created = iso.format(at.toUtc());
@@ -309,6 +310,7 @@ class SeedData {
         id: id,
         userId: userId,
         name: name,
+        programId: programId,
         type: type,
         dateLabel: label.format(at),
         dayOfMonth: at.day,
@@ -359,6 +361,7 @@ class SeedData {
     final WorkoutSession upperMorning = make(
       id: 's3_a',
       name: 'Upper Day (Morning Micro)',
+      programId: 'p_upper',
       type: 'micro',
       at: d3.subtract(const Duration(hours: 11)),
       durationMin: 12,
@@ -375,6 +378,7 @@ class SeedData {
     final WorkoutSession upperEvening = make(
       id: 's3_b',
       name: 'Upper Day (Evening Micro)',
+      programId: 'p_upper',
       type: 'micro',
       at: d3,
       durationMin: 16,
@@ -392,6 +396,7 @@ class SeedData {
       make(
         id: 's1',
         name: 'Push Day',
+        programId: 'p_push',
         type: 'full',
         at: d1,
         durationMin: 32,
@@ -408,6 +413,7 @@ class SeedData {
       make(
         id: 's2',
         name: 'Pull Day (Quick Micro)',
+        programId: 'p_pull',
         type: 'micro',
         at: d2,
         durationMin: 6,
@@ -441,6 +447,7 @@ class SeedData {
       make(
         id: 's4',
         name: 'Leg Day',
+        programId: 'p_leg',
         type: 'full',
         at: d4,
         durationMin: 38,
