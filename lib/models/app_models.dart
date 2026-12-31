@@ -149,6 +149,7 @@ class AppSettings with RecordEnvelope {
     required this.lockscreenWidget,
     required this.bellSound,
     required this.restNotifications,
+    required this.openAppOnRestEnd,
     required this.autoMicroClassifier,
     required this.createdAtUtc,
     required this.updatedAtUtc,
@@ -163,6 +164,11 @@ class AppSettings with RecordEnvelope {
   final bool lockscreenWidget;
   final bool bellSound;
   final bool restNotifications;
+
+  /// Whether AtomicFit comes to the foreground when the rest timer finishes
+  /// while the app is in the background. Off by default; the user enables it
+  /// in Preferences.
+  final bool openAppOnRestEnd;
 
   /// Whether finishing a workout that matches the micro-session rule saves it
   /// as a micro session. Off by default; the user enables it in Preferences.
@@ -183,6 +189,7 @@ class AppSettings with RecordEnvelope {
       lockscreenWidget: true,
       bellSound: true,
       restNotifications: true,
+      openAppOnRestEnd: false,
       autoMicroClassifier: false,
       createdAtUtc: now,
       updatedAtUtc: now,
@@ -196,6 +203,7 @@ class AppSettings with RecordEnvelope {
     bool? lockscreenWidget,
     bool? bellSound,
     bool? restNotifications,
+    bool? openAppOnRestEnd,
     bool? autoMicroClassifier,
   }) {
     return AppSettings(
@@ -207,6 +215,7 @@ class AppSettings with RecordEnvelope {
       lockscreenWidget: lockscreenWidget ?? this.lockscreenWidget,
       bellSound: bellSound ?? this.bellSound,
       restNotifications: restNotifications ?? this.restNotifications,
+      openAppOnRestEnd: openAppOnRestEnd ?? this.openAppOnRestEnd,
       autoMicroClassifier: autoMicroClassifier ?? this.autoMicroClassifier,
       createdAtUtc: createdAtUtc,
       updatedAtUtc: _nowIso(),
@@ -223,6 +232,7 @@ class AppSettings with RecordEnvelope {
         'lockscreenWidget': lockscreenWidget,
         'bellSound': bellSound,
         'restNotifications': restNotifications,
+        'openAppOnRestEnd': openAppOnRestEnd,
         'autoMicroClassifier': autoMicroClassifier,
         'createdAtUtc': createdAtUtc,
         'updatedAtUtc': updatedAtUtc,
@@ -238,6 +248,7 @@ class AppSettings with RecordEnvelope {
         lockscreenWidget: json['lockscreenWidget'] == true,
         bellSound: json['bellSound'] == true,
         restNotifications: json['restNotifications'] == true,
+        openAppOnRestEnd: json['openAppOnRestEnd'] == true,
         autoMicroClassifier: json['autoMicroClassifier'] == true,
         createdAtUtc: (json['createdAtUtc'] ?? _nowIso()).toString(),
         updatedAtUtc: (json['updatedAtUtc'] ?? _nowIso()).toString(),

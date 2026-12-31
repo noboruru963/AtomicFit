@@ -111,6 +111,7 @@ class SqliteStore implements AtomFitStore {
       'lockscreenWidget': (settings['lockscreen_widget'] as int? ?? 1) == 1,
       'bellSound': (settings['bell_sound'] as int? ?? 1) == 1,
       'restNotifications': (settings['rest_notifications'] as int? ?? 1) == 1,
+      'openAppOnRestEnd': (settings['open_app_on_rest_end'] as int? ?? 0) == 1,
       'autoMicroClassifier':
           (settings['auto_micro_classifier'] as int? ?? 0) == 1,
       'createdAtUtc': (settings['created_at_utc'] ?? '').toString(),
@@ -225,6 +226,8 @@ class SqliteStore implements AtomFitStore {
           'bell_sound': flag('bellSound', 'bell_sound') ? 1 : 0,
           'rest_notifications':
               flag('restNotifications', 'rest_notifications') ? 1 : 0,
+          'open_app_on_rest_end':
+              flagOff('openAppOnRestEnd', 'open_app_on_rest_end') ? 1 : 0,
           'auto_micro_classifier':
               flagOff('autoMicroClassifier', 'auto_micro_classifier') ? 1 : 0,
           'is_dark_mode': documentFlag('isDarkMode', 'is_dark_mode') ? 1 : 0,

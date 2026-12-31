@@ -269,5 +269,45 @@ void main() {
       expect(rows.single['auto_micro_classifier'], 0);
       await upgraded.close();
     });
+
+    test('adds open_app_on_rest_end and defaults existing settings to off',
+        () async {
+      final Database old = await databaseFactoryFfi.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (Database db, int version) async {
+            for (final String statement in kCreateStatements) {
+              await db.execute(statement);
+            }
+          },
+        ),
+      );
+
+      const String stamp = '2026-10-18T00:00:00.000Z';
+      await old.insert('settings', <String, Object?>{
+        'id': 'settings_u_1',
+        'user_id': 'u_1',
+        'created_at_utc': stamp,
+        'updated_at_utc': stamp,
+      });
+      await old
+          .execute('ALTER TABLE settings DROP COLUMN open_app_on_rest_end');
+      await old.close();
+
+      final AppDatabase upgraded =
+          AppDatabase(factory: databaseFactoryFfi, path: dbPath);
+      final Database db = await upgraded.database;
+      final List<Map<String, Object?>> columns =
+          await db.rawQuery('PRAGMA table_info(settings)');
+      expect(
+        columns.map((Map<String, Object?> column) => column['name']),
+        contains('open_app_on_rest_end'),
+      );
+      final List<Map<String, Object?>> rows = await db.query('settings');
+      expect(rows, hasLength(1));
+      expect(rows.single['open_app_on_rest_end'], 0);
+      await upgraded.close();
+    });
   });
 }

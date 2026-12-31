@@ -560,6 +560,22 @@ class AfStrings {
   static const String settingsLightMode = '☀️ Light Mode';
   static const String settingsDarkMode = '🌙 Dark Mode';
   static const String settingsDevice = 'Device, Timer & Sensor Preferences';
+  static const String settingsOpenOnRestEndTitle =
+      'Open AtomicFit when rest ends';
+  static const String settingsOpenOnRestEndDesc =
+      'Bring AtomicFit to the front when the rest timer finishes while you are '
+      'on the home screen, in another app, or the screen is locked.';
+  static const String settingsOpenOnRestEndExplainTitle =
+      'Open AtomicFit when rest ends?';
+  static const String settingsOpenOnRestEndExplainBody =
+      'AtomicFit needs notifications, alarms, and permission to display over '
+      'other apps so it can come to the front when your rest finishes. You can '
+      'change these later in system settings. If a permission is denied, '
+      'AtomicFit falls back to a rest-complete notification.';
+  static const String settingsOpenOnRestEndContinue = 'Continue';
+  static const String settingsOpenOnRestEndPermissionsMissing =
+      'Rest-end auto-open is on. Some permissions were not granted, so '
+      'AtomicFit will use a notification instead until they are allowed.';
   static const String settingsAutoMicroTitle =
       'Automatic micro session classifier';
   static const String settingsAutoMicroDesc =

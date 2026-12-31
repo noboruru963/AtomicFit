@@ -137,6 +137,7 @@ class AppState extends ChangeNotifier {
   bool restRunning = false;
   bool restCompleted = false;
   DateTime? restEndTime;
+  DateTime? _lastRestEndNotifiedAt;
   int timerRunId = 0;
   bool sensorSimActive = false;
   Timer? _ticker;
@@ -626,6 +627,11 @@ class AppState extends ChangeNotifier {
       case 'restNotifications':
         settings = settings.copyWith(
           restNotifications: !settings.restNotifications,
+        );
+        break;
+      case 'openAppOnRestEnd':
+        settings = settings.copyWith(
+          openAppOnRestEnd: !settings.openAppOnRestEnd,
         );
         break;
       case 'sensorAutoDetect':
@@ -2207,6 +2213,7 @@ class AppState extends ChangeNotifier {
         ? activeWorkout.restSeconds
         : activeWorkout.restTotalSeconds;
     restEndTime = DateTime.now().add(Duration(seconds: seconds));
+    restTimerNotifications?.cancelAutoOpen();
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (restEndTime == null) return;
@@ -2217,8 +2224,12 @@ class AppState extends ChangeNotifier {
         restRunning = false;
         restCompleted = true;
         restEndTime = null;
+        _lastRestEndNotifiedAt = DateTime.now();
         activeWorkout = activeWorkout.copyWith(restSeconds: 0);
-        restTimerNotifications?.showFinished(exercise: _restExerciseLabel);
+        restTimerNotifications?.showFinished(
+          exercise: _restExerciseLabel,
+          openAppOnRestEnd: settings.openAppOnRestEnd,
+        );
         // Feedback lives here rather than on the screen so it still fires when
         // the app is backgrounded or the user navigated away.
         if (settings.bellSound) {
@@ -2244,14 +2255,69 @@ class AppState extends ChangeNotifier {
   /// is running or the user switched rest notifications off.
   void _syncRestNotification() {
     final DateTime? end = restEndTime;
-    if (!settings.restNotifications || !restRunning || end == null) {
+    if (!restRunning || end == null) {
+      restTimerNotifications?.cancelProgress();
+      restTimerNotifications?.cancelAutoOpen();
+      return;
+    }
+    if (!settings.restNotifications) {
       restTimerNotifications?.cancelProgress();
       return;
     }
     restTimerNotifications?.showProgress(
       exercise: _restExerciseLabel,
       endTime: end,
+      openAppOnRestEnd: settings.openAppOnRestEnd,
     );
+  }
+
+  /// Schedules the native alarm when the app goes to the background while a
+  /// rest is running and the user opted into opening AtomicFit at rest end.
+  void handleAppBackgrounded() {
+    final DateTime? end = restEndTime;
+    if (!settings.openAppOnRestEnd || !restRunning || end == null) {
+      restTimerNotifications?.cancelAutoOpen();
+      return;
+    }
+    restTimerNotifications?.scheduleAutoOpen(
+      exercise: _restExerciseLabel,
+      endTime: end,
+    );
+  }
+
+  /// Cancels the native alarm when the user returns to the app; the in-app
+  /// ticker takes over again and must not trigger a redundant launch.
+  void handleAppForegrounded() {
+    restTimerNotifications?.cancelAutoOpen();
+  }
+
+  /// Handles a rest-over event delivered by the native alarm or a notification
+  /// tap. Stops the countdown, gives the rest-complete feedback and returns
+  /// false when the same completion was already handled a moment ago.
+  bool handleRestEndedByAlarm() {
+    restTimerNotifications?.cancelProgress();
+    restTimerNotifications?.cancelAutoOpen();
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastRestEndNotifiedAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return false;
+    }
+    _lastRestEndNotifiedAt = now;
+    final bool wasRunning = restRunning || restEndTime != null;
+    _ticker?.cancel();
+    restRunning = false;
+    restCompleted = true;
+    restEndTime = null;
+    activeWorkout = activeWorkout.copyWith(restSeconds: 0);
+    if (settings.bellSound) {
+      unawaited(RestAlerts.instance.playBell());
+    }
+    if (settings.hapticFeedback) {
+      unawaited(RestAlerts.instance.vibrate());
+    }
+    if (wasRunning) unawaited(persist());
+    showToast(AfStrings.timerCompleteToast);
+    return true;
   }
 
   /// Invoked when the countdown reaches zero. The screen reacts to it.

@@ -123,6 +123,7 @@ void main() {
           'lockscreenWidget': false,
           'bellSound': true,
           'restNotifications': true,
+          'openAppOnRestEnd': true,
           'autoMicroClassifier': true,
           'createdAtUtc': '2026-10-18T00:00:00.000Z',
           'updatedAtUtc': '2026-10-18T00:00:00.000Z',
@@ -225,6 +226,7 @@ void main() {
 
       final Map<String, dynamic> settings =
           document['settings'] as Map<String, dynamic>;
+      expect(settings['openAppOnRestEnd'], isTrue);
       expect(settings['autoMicroClassifier'], isTrue);
 
       final List<dynamic> history = document['history'] as List<dynamic>;

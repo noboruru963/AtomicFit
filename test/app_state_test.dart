@@ -4,6 +4,7 @@ import 'package:atomfit/data/store.dart';
 import 'package:atomfit/models/app_models.dart';
 import 'package:atomfit/services/notifications.dart';
 import 'package:atomfit/state/app_state.dart';
+import 'package:atomfit/strings.dart';
 
 class _MemoryStore implements AtomFitStore {
   Map<String, dynamic>? data;
@@ -709,23 +710,135 @@ void main() {
     expect(notifier.cancelCalls, greaterThan(0));
     state.dispose();
   });
+
+  test('rest-end auto-open is off by default, toggles and persists', () async {
+    expect(AppSettings.defaults('u_1').openAppOnRestEnd, isFalse);
+    final AppSettings old = AppSettings.fromJson(<String, dynamic>{
+      'id': 'settings_u_1',
+      'userId': 'u_1',
+      'sensorAutoDetect': true,
+      'voiceLogging': true,
+      'hapticFeedback': true,
+      'lockscreenWidget': true,
+      'bellSound': true,
+      'restNotifications': true,
+    });
+    expect(old.openAppOnRestEnd, isFalse);
+
+    final _MemoryStore store = _MemoryStore();
+    final AppState state = AppState(store: store);
+    await state.load();
+    expect(state.settings.openAppOnRestEnd, isFalse);
+
+    state.toggleDeviceSetting('openAppOnRestEnd');
+    expect(state.settings.openAppOnRestEnd, isTrue);
+    await state.pendingWrite;
+
+    final AppState reloaded = AppState(store: store);
+    await reloaded.load();
+    expect(reloaded.settings.openAppOnRestEnd, isTrue);
+    reloaded.toggleDeviceSetting('openAppOnRestEnd');
+    expect(reloaded.settings.openAppOnRestEnd, isFalse);
+    state.dispose();
+    reloaded.dispose();
+  });
+
+  test('rest-end auto-open schedules natively only in the background',
+      () async {
+    final AppState state = await _freshState();
+    final _FakeRestNotifier notifier = _FakeRestNotifier();
+    state.restTimerNotifications = notifier;
+    state.settings = state.settings.copyWith(
+      restNotifications: true,
+      openAppOnRestEnd: true,
+    );
+
+    state.startRestTimerCountdown();
+    expect(notifier.progressCalls, 1);
+    expect(notifier.lastOpenAppOnRestEnd, isTrue);
+    expect(notifier.autoOpenScheduled, 0);
+
+    state.handleAppBackgrounded();
+    expect(notifier.autoOpenScheduled, 1);
+    expect(notifier.lastAutoOpenEnd, state.restEndTime);
+
+    state.handleAppForegrounded();
+    expect(notifier.autoOpenCancelled, greaterThanOrEqualTo(2));
+
+    state.pauseRestTimer();
+    expect(state.isTimerRunning, isFalse);
+    state.dispose();
+  });
+
+  test('rest-end auto-open stays unscheduled while the preference is off',
+      () async {
+    final AppState state = await _freshState();
+    final _FakeRestNotifier notifier = _FakeRestNotifier();
+    state.restTimerNotifications = notifier;
+    state.settings = state.settings.copyWith(openAppOnRestEnd: false);
+
+    state.startRestTimerCountdown();
+    expect(notifier.lastOpenAppOnRestEnd, isFalse);
+    state.handleAppBackgrounded();
+    expect(notifier.autoOpenScheduled, 0);
+    state.dispose();
+  });
+
+  test('a native rest-end alarm settles the timer and gives feedback once',
+      () async {
+    final AppState state = await _freshState();
+    final _FakeRestNotifier notifier = _FakeRestNotifier();
+    state.restTimerNotifications = notifier;
+    state.settings = state.settings.copyWith(
+      openAppOnRestEnd: true,
+      bellSound: false,
+      hapticFeedback: false,
+    );
+    state.startRestTimerCountdown();
+
+    expect(state.handleRestEndedByAlarm(), isTrue);
+    expect(state.isTimerRunning, isFalse);
+    expect(state.restCompleted, isTrue);
+    expect(state.restEndTime, isNull);
+    expect(state.activeWorkout.restSeconds, 0);
+    expect(state.toastText, AfStrings.timerCompleteToast);
+    expect(notifier.autoOpenCancelled, greaterThan(0));
+    expect(notifier.cancelCalls, greaterThan(0));
+
+    // The native intent and the notification callback can both arrive.
+    expect(state.handleRestEndedByAlarm(), isFalse);
+    state.dispose();
+  });
 }
 
 class _FakeRestNotifier implements RestTimerNotifier {
   int progressCalls = 0;
   int cancelCalls = 0;
   int finishCalls = 0;
+  int autoOpenScheduled = 0;
+  int autoOpenCancelled = 0;
+  bool lastOpenAppOnRestEnd = false;
   String lastExercise = '';
+  DateTime? lastAutoOpenEnd;
 
   @override
-  void showProgress({required String exercise, required DateTime endTime}) {
+  void showProgress({
+    required String exercise,
+    required DateTime endTime,
+    bool openAppOnRestEnd = false,
+  }) {
     progressCalls += 1;
     lastExercise = exercise;
+    lastOpenAppOnRestEnd = openAppOnRestEnd;
   }
 
   @override
-  void showFinished({required String exercise}) {
+  void showFinished({
+    required String exercise,
+    bool openAppOnRestEnd = false,
+  }) {
     finishCalls += 1;
+    lastOpenAppOnRestEnd = openAppOnRestEnd;
   }
 
   @override
@@ -735,4 +848,19 @@ class _FakeRestNotifier implements RestTimerNotifier {
 
   @override
   void cancelFinished() {}
+
+  @override
+  void scheduleAutoOpen({
+    required String exercise,
+    required DateTime endTime,
+  }) {
+    autoOpenScheduled += 1;
+    lastExercise = exercise;
+    lastAutoOpenEnd = endTime;
+  }
+
+  @override
+  void cancelAutoOpen() {
+    autoOpenCancelled += 1;
+  }
 }

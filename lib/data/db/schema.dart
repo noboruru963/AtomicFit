@@ -149,6 +149,7 @@ CREATE TABLE settings (
   lockscreen_widget INTEGER NOT NULL DEFAULT 1,
   bell_sound INTEGER NOT NULL DEFAULT 1,
   rest_notifications INTEGER NOT NULL DEFAULT 1,
+  open_app_on_rest_end INTEGER NOT NULL DEFAULT 0,
   auto_micro_classifier INTEGER NOT NULL DEFAULT 0,
   is_dark_mode INTEGER NOT NULL DEFAULT 0,
   is_logged_in INTEGER NOT NULL DEFAULT 0,
@@ -189,6 +190,8 @@ const List<String> kCreateIndexes = <String>[
 /// * step 3 — adds `program_id` to `sessions` (program progression graphs) and
 ///   backfills it from the program name for sessions logged before it existed.
 /// * step 4 — adds `auto_micro_classifier` to `settings` (Preferences toggle,
+///   off by default for existing installs).
+/// * step 5 — adds `open_app_on_rest_end` to `settings` (Preferences toggle,
 ///   off by default for existing installs).
 ///
 /// A fresh install runs only [kCreateStatements], so any column added by a
@@ -262,6 +265,12 @@ UPDATE sessions
   // unchanged until the user turns it on.
   <String>[
     "ALTER TABLE settings ADD COLUMN auto_micro_classifier INTEGER NOT NULL DEFAULT 0",
+  ],
+
+  // Step 6 — Preferences toggle for opening AtomicFit when the rest timer
+  // ends in the background. Existing installs start with it off.
+  <String>[
+    "ALTER TABLE settings ADD COLUMN open_app_on_rest_end INTEGER NOT NULL DEFAULT 0",
   ],
 ];
 
