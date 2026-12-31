@@ -7,6 +7,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:atomfit/data/db/app_database.dart';
 import 'package:atomfit/data/db/exercise_repository.dart';
 import 'package:atomfit/data/db/legacy_migration.dart';
+import 'package:atomfit/data/db/password_hasher.dart';
 import 'package:atomfit/data/db/sqlite_store.dart';
 
 Map<String, dynamic> _legacyDocument() => <String, dynamic>{
@@ -222,7 +223,7 @@ void main() {
     expect(all.single.id, 'cat_custom_1');
   });
 
-  test('the migrated account can sign in with the demo password', () async {
+  test('the migrated account is locked and has no default password', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'atomfit_app_v23': jsonEncode(_legacyDocument()),
     });
@@ -240,12 +241,29 @@ void main() {
     final Map<String, dynamic> alex = rows.firstWhere(
       (Map<String, dynamic> a) => a['id'] == 'u_alex_01',
     );
-    expect(alex['passwordHash'], isNotEmpty);
-    expect(alex['passwordHash'].toString().contains('password123'), isFalse);
-
-    // The second demo account is created as well.
+    final String hash = alex['passwordHash'].toString();
+    expect(hash, startsWith('pbkdf2_sha256\$60000\$'));
+    expect(hash.contains('password123'), isFalse);
     expect(
-      rows.any((Map<String, dynamic> a) => a['id'] == 'u_joe_01'),
+      const PasswordHasher().verify(
+        password: 'password123',
+        salt: alex['passwordSalt'].toString(),
+        expectedHash: hash,
+      ),
+      isFalse,
+      reason: 'the legacy profile must not gain a known demo password',
+    );
+
+    // The second demo account is created with the documented demo credentials.
+    final Map<String, dynamic> joe = rows.firstWhere(
+      (Map<String, dynamic> a) => a['id'] == 'u_joe_01',
+    );
+    expect(
+      const PasswordHasher().verify(
+        password: 'password123',
+        salt: joe['passwordSalt'].toString(),
+        expectedHash: joe['passwordHash'].toString(),
+      ),
       isTrue,
     );
   });

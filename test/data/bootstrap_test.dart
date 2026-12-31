@@ -108,4 +108,45 @@ void main() {
     expect(second.activeWorkout.sets.first.weightKg, 22.5);
     expect(second.activeWorkout.sets.first.reps, 10);
   });
+
+  test('accounts and their histories stay isolated across a restart', () async {
+    await DatabaseBootstrap.ensureCatalogue(exercises);
+    final AppState first = AppState(store: store, exercises: exercises);
+    await first.load();
+    expect(
+        first.registerAccount(
+          email: 'new@example.com',
+          password: 'secret123',
+        ),
+        isNull);
+    expect(first.history, isEmpty);
+    await first.persist();
+
+    final AppState second = AppState(store: store, exercises: exercises);
+    await second.load();
+    expect(second.user.email, 'new@example.com');
+    expect(second.history, isEmpty);
+    expect(second.accounts, hasLength(3));
+
+    // The account hashes survived the SQLite account rewrite: signing out and
+    // back in after the restart works, and the demo account keeps its history.
+    second.logout();
+    await second.persist();
+    final AppState third = AppState(store: store, exercises: exercises);
+    await third.load();
+    expect(third.isLoggedIn, isFalse);
+    expect(
+      third.login(identifier: 'new@example.com', password: 'secret123'),
+      isNull,
+    );
+    expect(third.history, isEmpty);
+
+    third.logout();
+    expect(
+      third.login(identifier: 'alex@example.com', password: 'password123'),
+      isNull,
+    );
+    expect(third.history, hasLength(4));
+    await third.persist();
+  });
 }

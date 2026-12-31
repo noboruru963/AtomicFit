@@ -13,6 +13,17 @@ class SeedData {
 
   static const String userId = 'u_alex_01';
 
+  // The two local demo accounts. Their password is the documented demo
+  // password; the hashes are precomputed PBKDF2-HMAC-SHA256 (60,000
+  // iterations) so seeding does not spend seconds hashing on every launch.
+  static const String demoPassword = 'password123';
+  static const String demoJoeSalt = '6a6f652d64656d6f2d73616c742d3031';
+  static const String demoJoeHash =
+      'pbkdf2_sha256\$60000\$5d543b94c04807368df31bf1877177160576424e4d8ab2110edbdaec06f9229d';
+  static const String demoAlexSalt = '616c65782d64656d6f2d73616c742d3031';
+  static const String demoAlexHash =
+      'pbkdf2_sha256\$60000\$a44467a7b3278aba7b61eb83fb12bd5976f2ab176acd3ebb2f0e13edd129790a';
+
   // ------------------------------------------------------------- quiz (453)
   static const List<QuizQuestion> quizQuestions = <QuizQuestion>[
     QuizQuestion(
@@ -82,7 +93,10 @@ class SeedData {
   ];
 
   // -------------------------------------------------------- catalogue (466)
-  static List<Exercise> catalogue(DateTime now) {
+  static List<Exercise> catalogue(
+    DateTime now, {
+    String userId = SeedData.userId,
+  }) {
     final String ts = now.toUtc().toIso8601String();
     Exercise make(
       String id,
@@ -138,7 +152,10 @@ class SeedData {
   }
 
   // ---------------------------------------------------------- programs (482)
-  static List<Program> programs(DateTime now) {
+  static List<Program> programs(
+    DateTime now, {
+    String userId = SeedData.userId,
+  }) {
     final String ts = now.toUtc().toIso8601String();
     Program make(
       String id,
@@ -287,7 +304,10 @@ class SeedData {
   }
 
   // ------------------------------------------------------------ history (592)
-  static List<WorkoutSession> history(DateTime now) {
+  static List<WorkoutSession> history(
+    DateTime now, {
+    String userId = SeedData.userId,
+  }) {
     final DateFormat label = DateFormat('MMM d, HH:mm');
     final DateFormat iso = DateFormat('yyyy-MM-ddTHH:mm:ss');
 

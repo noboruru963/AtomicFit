@@ -195,39 +195,69 @@ class AppState extends ChangeNotifier {
     catalogue = stored;
   }
 
+  /// Per-account persisted state, keyed by account id.
+  ///
+  /// The flat fields above always hold the currently loaded account. Switching
+  /// accounts snapshots the flat fields here first, then restores the target
+  /// account's snapshot. This keeps history, programs, settings, schedules and
+  /// the active draft isolated per local account.
+  final Map<String, Map<String, dynamic>> _userStates =
+      <String, Map<String, dynamic>>{};
+
+  String get _currentUserId => user.id.isEmpty ? SeedData.userId : user.id;
+
+  Map<String, dynamic> _snapshotCurrentUser() => <String, dynamic>{
+        'settings': settings.toJson(),
+        'programs': programs.map((Program p) => p.toJson()).toList(),
+        'history': history.map((WorkoutSession s) => s.toJson()).toList(),
+        'activeWorkout': activeWorkout.toJson(),
+        'scheduledWorkouts':
+            scheduledWorkouts.map((ScheduledWorkout s) => s.toJson()).toList(),
+        'quizAnswers': Map<String, dynamic>.from(quizAnswers),
+        'showQuizBannerOnHome': showQuizBannerOnHome,
+        'quizStepIndex': quizStepIndex,
+        'isProgramAdjusted': isProgramAdjusted,
+        'adjustmentFactor': adjustmentFactor,
+      };
+
+  void _stashCurrentUser() {
+    _userStates[_currentUserId] = _snapshotCurrentUser();
+  }
+
   void _seed() {
     final DateTime now = _now;
     user = AppUser.defaultUser();
-    settings = AppSettings.defaults(SeedData.userId);
     isDarkMode = false;
-    catalogue = SeedData.catalogue(now);
-    programs = SeedData.programs(now);
-    history = SeedData.history(now);
-    isProgramAdjusted = false;
-    adjustmentFactor = 0.9;
-    showQuizBannerOnHome = true;
+    catalogue = SeedData.catalogue(now, userId: SeedData.userId);
     isLoggedIn = false;
     personalDetailsComplete = true;
     accounts = _demoAccounts();
-    final Program active = programs.first;
-    activeWorkout = _workoutFor(active, 'full', clearSets: true);
+    _userStates.clear();
+    _initializeUserState(SeedData.userId, seedDemoHistory: true);
+    _userStates[SeedData.userId] = _snapshotCurrentUser();
   }
 
   /// The demo accounts the prototype seeds (`index.html` lines 735-766).
   ///
-  /// The passwords are stored as salted hashes — never in clear text.
+  /// The passwords are stored as precomputed PBKDF2 hashes — never in clear
+  /// text. The demo credentials are intentionally public in the README.
   List<AppAccount> _demoAccounts() {
     final String now = _now.toUtc().toIso8601String();
     final String createdAt = DateFormat('MMMM yyyy').format(_now);
 
-    AppAccount make(String id, String username, String email) {
-      final String salt = _hasher.newSalt();
+    AppAccount make(
+      String id,
+      String username,
+      String email,
+      String salt,
+      String hash,
+    ) {
       return AppAccount(
         id: id,
         userId: id,
         email: email,
         username: username,
-        passwordHash: _hasher.hash('password123', salt),
+        passwordHash: hash,
         passwordSalt: salt,
         gender: 'Prefer not to say',
         dobDay: '14',
@@ -243,9 +273,56 @@ class AppState extends ChangeNotifier {
     }
 
     return <AppAccount>[
-      make('u_joe_01', 'Joe123', 'joe@example.com'),
-      make('u_alex_01', 'Alex', 'alex@example.com'),
+      make(
+        'u_joe_01',
+        'Joe123',
+        'joe@example.com',
+        SeedData.demoJoeSalt,
+        SeedData.demoJoeHash,
+      ),
+      make(
+        'u_alex_01',
+        'Alex',
+        'alex@example.com',
+        SeedData.demoAlexSalt,
+        SeedData.demoAlexHash,
+      ),
     ];
+  }
+
+  /// Initialises an empty per-user workspace (built-in programs only).
+  void _initializeUserState(String userId, {bool seedDemoHistory = false}) {
+    final DateTime now = _now;
+    settings = AppSettings.defaults(userId);
+    programs = SeedData.programs(now, userId: userId);
+    history = seedDemoHistory
+        ? SeedData.history(now, userId: userId)
+        : <WorkoutSession>[];
+    scheduledWorkouts = <ScheduledWorkout>[];
+    quizAnswers.clear();
+    showQuizBannerOnHome = true;
+    quizStepIndex = 0;
+    isProgramAdjusted = false;
+    adjustmentFactor = 0.9;
+    restRunning = false;
+    restCompleted = false;
+    restEndTime = null;
+    _ticker?.cancel();
+    activeWorkout = const ActiveWorkout(
+      programId: '',
+      sessionName: '',
+      sessionType: 'full',
+      exercises: <ProgramExercise>[],
+      currentExercise: '',
+      weightInput: '0',
+      repsInput: 0,
+      inputMethod: 'manual',
+      restTotalSeconds: 120,
+      restSeconds: 120,
+      sets: <LoggedSet>[],
+    );
+    final Program active = programs.first;
+    activeWorkout = _workoutFor(active, 'full', clearSets: true);
   }
 
   void _restore(Map<String, dynamic> document) {
@@ -253,21 +330,27 @@ class AppState extends ChangeNotifier {
     if (userJson is Map<String, dynamic>) {
       user = AppUser.fromJson(userJson);
     }
-    final Object? settingsJson = document['settings'];
-    if (settingsJson is Map<String, dynamic>) {
-      settings = AppSettings.fromJson(settingsJson);
-    }
     isDarkMode = document['isDarkMode'] == true;
-    isProgramAdjusted = document['isProgramAdjusted'] == true;
-    adjustmentFactor =
-        (document['adjustmentFactor'] as num?)?.toDouble() ?? 0.9;
     isLoggedIn = document['isLoggedIn'] == true;
 
     accounts = _mapList(document['accounts'])
         .map(AppAccount.fromJson)
-        .where((AppAccount a) => a.email.isNotEmpty)
+        .where((AppAccount a) => a.email.isNotEmpty && a.deletedAtUtc == null)
         .toList();
-    personalDetailsComplete = _accountFor(user.id)?.personalDetailsComplete ??
+
+    _userStates.clear();
+    final Object? rawStates = document['userStates'];
+    if (rawStates is Map) {
+      for (final MapEntry<dynamic, dynamic> entry in rawStates.entries) {
+        final String key = entry.key.toString();
+        final Object? value = entry.value;
+        if (key.isEmpty || value is! Map) continue;
+        _userStates[key] = value.cast<String, dynamic>();
+      }
+    }
+
+    final String userId = _currentUserId;
+    personalDetailsComplete = _accountFor(userId)?.personalDetailsComplete ??
         (document['personalDetailsComplete'] == true);
 
     final List<Exercise> restoredCatalogue = _mapList(document['catalogue'])
@@ -275,39 +358,89 @@ class AppState extends ChangeNotifier {
         .where((Exercise e) => e.name.isNotEmpty)
         .toList();
     catalogue = restoredCatalogue.isEmpty
-        ? SeedData.catalogue(_now)
+        ? SeedData.catalogue(_now, userId: userId)
         : restoredCatalogue;
 
-    final List<Program> restoredPrograms =
-        _mapList(document['programs']).map(Program.fromJson).toList();
-    if (restoredPrograms.isEmpty) {
-      programs = SeedData.programs(_now);
+    if (_userStates.containsKey(userId)) {
+      _applyUserSnapshot(userId, _userStates[userId]!);
     } else {
-      programs = restoredPrograms;
-      if (!programs.any((Program p) => p.active)) {
-        programs = <Program>[
-          programs.first.copyWith(active: true),
-          ...programs.skip(1),
-        ];
-      }
+      // Older documents stored one flat workspace. Treat it as belonging to
+      // the active account only; rows stamped with another user are dropped.
+      _applyUserSnapshot(userId, <String, dynamic>{
+        'settings': document['settings'],
+        'programs': document['programs'],
+        'history': document['history'],
+        'activeWorkout': document['activeWorkout'],
+        'scheduledWorkouts': document['scheduledWorkouts'],
+        'quizAnswers': document['quizAnswers'],
+        'showQuizBannerOnHome': document['showQuizBannerOnHome'],
+        'quizStepIndex': document['quizStepIndex'],
+        'isProgramAdjusted': document['isProgramAdjusted'],
+        'adjustmentFactor': document['adjustmentFactor'],
+      });
+      _userStates[userId] = _snapshotCurrentUser();
+    }
+  }
+
+  /// Loads one account's workspace into the flat fields.
+  void _applyUserSnapshot(String userId, Map<String, dynamic> snapshot) {
+    final Object? settingsJson = snapshot['settings'];
+    if (settingsJson is Map) {
+      final AppSettings parsed =
+          AppSettings.fromJson(settingsJson.cast<String, dynamic>());
+      settings =
+          parsed.userId == userId ? parsed : parsed.copyWith(userId: userId);
+    } else {
+      settings = AppSettings.defaults(userId);
     }
 
-    final List<WorkoutSession> restoredHistory = _mapList(document['history'])
-        .map(WorkoutSession.fromJson)
-        .where((WorkoutSession s) => s.id.isNotEmpty && s.name.isNotEmpty)
+    final List<Program> loadedPrograms = _mapList(snapshot['programs'])
+        .map(Program.fromJson)
+        .where((Program p) => p.userId == userId)
         .toList();
-    history =
-        restoredHistory.isEmpty ? SeedData.history(_now) : restoredHistory;
+    if (loadedPrograms.isEmpty) {
+      programs = SeedData.programs(_now, userId: userId);
+    } else if (!loadedPrograms.any((Program p) => p.active)) {
+      programs = <Program>[
+        loadedPrograms.first.copyWith(active: true),
+        ...loadedPrograms.skip(1),
+      ];
+    } else {
+      programs = loadedPrograms;
+    }
 
-    scheduledWorkouts = _mapList(document['scheduledWorkouts'])
+    history = _mapList(snapshot['history'])
+        .map(WorkoutSession.fromJson)
+        .where((WorkoutSession s) =>
+            s.id.isNotEmpty && s.name.isNotEmpty && s.userId == userId)
+        .toList();
+
+    scheduledWorkouts = _mapList(snapshot['scheduledWorkouts'])
         .map(ScheduledWorkout.fromJson)
-        .where((ScheduledWorkout s) => s.id.isNotEmpty)
+        .where((ScheduledWorkout s) => s.id.isNotEmpty && s.userId == userId)
         .toList();
     _purgePastSchedules();
 
-    final Object? draft = document['activeWorkout'];
-    if (draft is Map<String, dynamic>) {
-      final ActiveWorkout restored = ActiveWorkout.fromJson(draft);
+    quizAnswers
+      ..clear()
+      ..addAll(_stringMap(snapshot['quizAnswers']));
+    showQuizBannerOnHome = snapshot['showQuizBannerOnHome'] != false;
+    quizStepIndex = (snapshot['quizStepIndex'] as num?)?.toInt() ?? 0;
+    isProgramAdjusted = snapshot['isProgramAdjusted'] == true;
+    adjustmentFactor =
+        (snapshot['adjustmentFactor'] as num?)?.toDouble() ?? 0.9;
+
+    restRunning = false;
+    restCompleted = false;
+    restEndTime = null;
+    _ticker?.cancel();
+    _restoreActiveWorkout(snapshot['activeWorkout']);
+  }
+
+  void _restoreActiveWorkout(Object? draft) {
+    if (draft is Map) {
+      final ActiveWorkout restored =
+          ActiveWorkout.fromJson(draft.cast<String, dynamic>());
       final Program? active = getActiveProgram();
       activeWorkout = ActiveWorkout(
         programId: restored.programId.isEmpty
@@ -345,6 +478,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Map<String, String> _stringMap(Object? value) {
+    if (value is! Map) return <String, String>{};
+    return <String, String>{
+      for (final MapEntry<dynamic, dynamic> entry in value.entries)
+        entry.key.toString(): entry.value.toString(),
+    };
+  }
+
   /// Writes the current state back to the store.
   ///
   /// Every mutating method calls this (usually through `unawaited`), so the
@@ -354,6 +495,7 @@ class AppState extends ChangeNotifier {
   /// The write is tracked in [_pendingWrite] so tests can await it and a slow
   /// write cannot overwrite a newer one.
   Future<void> persist() async {
+    _stashCurrentUser();
     final Future<void> write = store.write(<String, dynamic>{
       'schemaVersion': 1,
       'seedVersion': 1,
@@ -373,6 +515,11 @@ class AppState extends ChangeNotifier {
       'quizAnswers': Map<String, dynamic>.from(quizAnswers),
       'showQuizBannerOnHome': showQuizBannerOnHome,
       'quizStepIndex': quizStepIndex,
+      'userStates': <String, dynamic>{
+        for (final MapEntry<String, Map<String, dynamic>> entry
+            in _userStates.entries)
+          entry.key: entry.value,
+      },
     });
     _pendingWrite = write;
     try {
@@ -406,15 +553,22 @@ class AppState extends ChangeNotifier {
   /// continues on the personal-details screen.
   String? registerAccount({required String email, required String password}) {
     final String cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
-      return 'Please enter a valid email address';
+    if (cleanEmail.isEmpty ||
+        cleanEmail.length > 254 ||
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(cleanEmail)) {
+      return AfStrings.registerInvalidEmail;
     }
     if (password.isEmpty) {
-      return 'Please enter a password';
+      return AfStrings.registerPasswordRequired;
+    }
+    if (password.length < 8 ||
+        !RegExp(r'[A-Za-z]').hasMatch(password) ||
+        !RegExp(r'[0-9]').hasMatch(password)) {
+      return AfStrings.registerPasswordRule;
     }
     for (final AppAccount account in accounts) {
       if (account.email.toLowerCase() == cleanEmail) {
-        return 'An account with this email already exists';
+        return AfStrings.registerEmailTaken;
       }
     }
 
@@ -439,11 +593,18 @@ class AppState extends ChangeNotifier {
       createdAtUtc: now,
       updatedAtUtc: now,
     );
+
+    // Keep the previous account's workspace before switching to the new one.
+    // A new account starts with its own built-in programs and an empty history;
+    // accounts that already exist on the device are never cleared.
+    _endRest();
+    _stashCurrentUser();
     accounts = <AppAccount>[...accounts, account];
     user = _profileFor(account);
     isLoggedIn = true;
     personalDetailsComplete = false;
-    history = <WorkoutSession>[];
+    _initializeUserState(account.id);
+    _userStates[account.id] = _snapshotCurrentUser();
     unawaited(persist());
     notifyListeners();
     return null;
@@ -456,48 +617,59 @@ class AppState extends ChangeNotifier {
   String? login({required String identifier, required String password}) {
     final String key = identifier.trim().toLowerCase();
     if (key.isEmpty || password.isEmpty) {
-      return 'Incorrect email or password';
+      return AfStrings.loginError;
     }
 
-    AppAccount? match;
+    AppAccount? found;
     for (final AppAccount account in accounts) {
       if (account.email.toLowerCase() == key ||
           account.username.toLowerCase() == key) {
-        match = account;
+        found = account;
         break;
       }
     }
 
-    if (match == null) {
-      // The prototype signs unknown e-mails up on the fly.
-      final String? error = registerAccount(
-        email: identifier,
-        password: password,
-      );
-      if (error != null) return error;
-      final AppAccount created = accounts.last;
-      accounts = <AppAccount>[
-        ...accounts.take(accounts.length - 1),
-        created.copyWith(personalDetailsComplete: true),
-      ];
-      personalDetailsComplete = true;
-      user = _profileFor(accounts.last);
-      unawaited(persist());
-      notifyListeners();
-      return null;
+    if (found == null) {
+      // Never create an account silently from a typo on the sign-in screen.
+      return AfStrings.loginAccountNotFound;
     }
 
+    AppAccount match = found;
     if (!_hasher.verify(
       password: password,
       salt: match.passwordSalt,
       expectedHash: match.passwordHash,
     )) {
-      return 'Incorrect email or password';
+      return AfStrings.loginError;
     }
 
+    // Transparently upgrade accounts created by an older build that stored a
+    // fast SHA-256 hash.
+    if (_hasher.needsRehash(match.passwordHash)) {
+      final String newSalt = _hasher.newSalt();
+      final AppAccount upgraded = match.copyWith(
+        passwordHash: _hasher.hash(password, newSalt),
+        passwordSalt: newSalt,
+        updatedAtUtc: DateTime.now().toUtc().toIso8601String(),
+      );
+      final String matchId = match.id;
+      accounts = accounts
+          .map((AppAccount a) => a.id == matchId ? upgraded : a)
+          .toList();
+      match = upgraded;
+    }
+
+    _endRest();
+    _stashCurrentUser();
     isLoggedIn = true;
     personalDetailsComplete = match.personalDetailsComplete;
     user = _profileFor(match);
+    if (_userStates.containsKey(match.id)) {
+      _applyUserSnapshot(match.id, _userStates[match.id]!);
+    } else {
+      _initializeUserState(match.id);
+      _userStates[match.id] = _snapshotCurrentUser();
+    }
     unawaited(persist());
     notifyListeners();
     return null;
@@ -505,6 +677,8 @@ class AppState extends ChangeNotifier {
 
   /// Signs the current user out.
   void logout() {
+    _endRest();
+    _stashCurrentUser();
     isLoggedIn = false;
     unawaited(persist());
     notifyListeners();
@@ -812,7 +986,7 @@ class AppState extends ChangeNotifier {
     final String now = _now.toUtc().toIso8601String();
     final Program program = Program(
       id: 'p_custom_${DateTime.now().millisecondsSinceEpoch}',
-      userId: SeedData.userId,
+      userId: _currentUserId,
       name: name,
       splitGroup: type,
       type: type,
@@ -1112,7 +1286,7 @@ class AppState extends ChangeNotifier {
     final LoggedSet set = LoggedSet(
       id: 'ws_${DateTime.now().millisecondsSinceEpoch}_'
           '${DateTime.now().microsecondsSinceEpoch % 1000}',
-      userId: SeedData.userId,
+      userId: _currentUserId,
       exerciseName: activeWorkout.currentExercise,
       setNo: activeWorkout.sets.length + 1,
       exerciseSetNo: exerciseSetNo,
@@ -1301,7 +1475,7 @@ class AppState extends ChangeNotifier {
 
     final WorkoutSession session = WorkoutSession(
       id: 's_${DateTime.now().millisecondsSinceEpoch}',
-      userId: SeedData.userId,
+      userId: _currentUserId,
       name: activeWorkout.sessionName,
       // An empty workout is not tied to a program, so it stays out of the
       // per-program progression graph.
@@ -1452,7 +1626,7 @@ class AppState extends ChangeNotifier {
     final String now = _now.toUtc().toIso8601String();
     final WorkoutSession stitched = WorkoutSession(
       id: 's_stitched_${DateTime.now().millisecondsSinceEpoch}',
-      userId: SeedData.userId,
+      userId: _currentUserId,
       name: '${first.name} + ${second.name}',
       type: 'stitched',
       dateLabel: first.dateLabel,
@@ -1565,7 +1739,7 @@ class AppState extends ChangeNotifier {
     final double halfVolume = (parent.volume / 2).roundToDouble();
     return WorkoutSession(
       id: '${parent.id}_$part',
-      userId: SeedData.userId,
+      userId: parent.userId.isEmpty ? _currentUserId : parent.userId,
       name: '${parent.name} (Part $part)',
       type: 'micro',
       dateLabel: parent.dateLabel,
@@ -1931,7 +2105,7 @@ class AppState extends ChangeNotifier {
           normalizeExerciseBodyPart(category, primaryMuscles: const <String>[]);
       exercise = Exercise(
         id: 'cat_custom_${DateTime.now().millisecondsSinceEpoch}',
-        userId: SeedData.userId,
+        userId: _currentUserId,
         name: name,
         nameEn: name,
         category: bodyPartLabel,
@@ -2169,13 +2343,11 @@ class AppState extends ChangeNotifier {
   /// so the next launch is back to the seed as well.
   void resetDemoState() {
     final DateTime now = _now;
-    catalogue = SeedData.catalogue(now);
-    programs = SeedData.programs(now);
-    history = SeedData.history(now);
-    isProgramAdjusted = false;
-    showQuizBannerOnHome = true;
-    final Program active = programs.first;
-    activeWorkout = _workoutFor(active, 'full', clearSets: true);
+    final String userId = _currentUserId;
+    _endRest();
+    catalogue = SeedData.catalogue(now, userId: userId);
+    _initializeUserState(userId, seedDemoHistory: true);
+    _userStates[userId] = _snapshotCurrentUser();
     unawaited(persist());
     unawaited(_loadCatalogue());
     notifyListeners();

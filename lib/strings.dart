@@ -44,12 +44,21 @@ class AfStrings {
   static const String loginNoAccount = "Don't have an account?";
   static const String loginCreateAccount = 'Create account';
   static const String loginError = 'Incorrect email or password';
+  static const String loginAccountNotFound =
+      'No account found for that email or username';
+  static const String loginNotFoundTitle = 'Account not found';
+  static const String loginNotFoundBody =
+      'No local account matches that email or username. Would you like to '
+      'create one? Nothing on this device has been changed.';
+  static const String loginNotFoundCreate = 'Create account';
+  static const String loginNotFoundDismiss = 'Not now';
   static const String loginWelcomeToast = 'Welcome back, {name}!';
   static const String forgotTitle = 'Forgot password?';
   static const String forgotBody =
-      "Enter your AtomicFit account email and we'll generate a local recovery token.";
-  static const String forgotSend = 'Send Reset Link';
-  static const String forgotSentToast = 'Password reset instructions sent!';
+      'AtomicFit is offline and stores accounts only on this device, so it '
+      'cannot send email or reset a password automatically. If you remember '
+      'your password, log in as usual. Otherwise create a new local account.';
+  static const String forgotClose = 'Got it';
   static const String cancel = 'Cancel';
   static const String close = 'Close';
 
@@ -74,6 +83,8 @@ class AfStrings {
   static const String registerInvalidEmail =
       'Please enter a valid email address';
   static const String registerPasswordRequired = 'Please enter a password';
+  static const String registerPasswordRule =
+      'Password must be at least 8 characters and include a letter and a number';
   static const String registerEmailTaken =
       'An account with this email already exists';
   static const String registerHasAccount = 'Already have an account?';

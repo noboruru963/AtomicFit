@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/app_models.dart';
+import '../seed_data.dart';
 import 'app_database.dart';
 import 'exercise_repository.dart';
 import 'password_hasher.dart';
@@ -25,10 +27,6 @@ class LegacyMigration {
     'atomfit_app_v23',
     'atomfit_app_v24',
   ];
-
-  /// The password of the migrated account — the demo password of the seeded
-  /// accounts, so the migrated profile can still be signed into.
-  static const String demoPassword = 'password123';
 
   /// Converts the legacy blob into the database.
   ///
@@ -110,17 +108,22 @@ class LegacyMigration {
 
   /// The account row of the migrated profile.
   ///
-  /// The password of the legacy build is unknown (it never had one), so the
-  /// account keeps the demo password of the seeded accounts.
+  /// The legacy build had no password, so there is no known password to give
+  /// this account. It gets a random, locked password hash: nobody (including
+  /// anyone who knows the demo credentials) can sign into it by guessing. The
+  /// user can register a fresh local account instead.
   static Map<String, dynamic> _accountFrom(Map<String, dynamic> profile) {
     final String id = (profile['id'] ?? 'u_alex_01').toString();
+    final String salt = _randomHex(16);
+    final String lockedDigest = _randomHex(32);
     return <String, dynamic>{
       'id': id,
       'userId': (profile['userId'] ?? id).toString(),
       'username': (profile['username'] ?? '').toString(),
       'email': (profile['email'] ?? '').toString(),
-      'passwordHash': _hashFor(id),
-      'passwordSalt': _saltFor(id),
+      'passwordHash':
+          '${PasswordHasher.prefix}\$${PasswordHasher.defaultIterations}\$$lockedDigest',
+      'passwordSalt': salt,
       'gender': (profile['gender'] ?? 'Prefer not to say').toString(),
       'dobDay': (profile['dobDay'] ?? '').toString(),
       'dobMonth': (profile['dobMonth'] ?? '').toString(),
@@ -167,8 +170,8 @@ class LegacyMigration {
       'userId': 'u_joe_01',
       'username': 'Joe123',
       'email': 'joe@example.com',
-      'passwordHash': _hashFor('u_joe_01'),
-      'passwordSalt': _saltFor('u_joe_01'),
+      'passwordHash': SeedData.demoJoeHash,
+      'passwordSalt': SeedData.demoJoeSalt,
       'gender': 'Prefer not to say',
       'dobDay': '14',
       'dobMonth': 'May',
@@ -186,29 +189,17 @@ class LegacyMigration {
     });
   }
 
-  /// A deterministic salt for a migrated account.
-  ///
-  /// The migration is a one-off on a device that already holds the data, so a
-  /// stable salt is enough — it only has to be unique per account.
-  static String _saltFor(String id) {
-    final List<int> bytes = List<int>.generate(
-      16,
-      (int index) => id.codeUnitAt(index % id.length) + index * 31,
-      growable: false,
-    );
+  /// Cryptographically random bytes as lower-case hex.
+  static String _randomHex(int length) {
+    final Random random = Random.secure();
     const String alphabet = '0123456789abcdef';
     final StringBuffer buffer = StringBuffer();
-    for (final int byte in bytes) {
+    for (int i = 0; i < length; i++) {
+      final int byte = random.nextInt(256);
       buffer
         ..write(alphabet[(byte >> 4) & 0x0f])
         ..write(alphabet[byte & 0x0f]);
     }
     return buffer.toString();
-  }
-
-  /// The hash of the demo password for a migrated account.
-  static String _hashFor(String id) {
-    final String salt = _saltFor(id);
-    return const PasswordHasher().hash(demoPassword, salt);
   }
 }

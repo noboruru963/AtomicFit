@@ -46,17 +46,39 @@ class SqliteStore implements AtomFitStore {
     );
     final List<Map<String, Object?>> settingsRows =
         await db.query('settings', limit: 1);
+    final List<Map<String, Object?>> stateRows = await db.query('app_state');
+    final Map<String, Object?> settings =
+        settingsRows.isEmpty ? <String, Object?>{} : settingsRows.first;
+    final String activeAccountId =
+        (settings['current_account_id'] ?? '').toString();
+
+    // Only the active account's program/history rows are exposed through the
+    // flat document. Other accounts stay isolated in their own snapshots
+    // (`app_state.userStates`).
+    final bool scoped = activeAccountId.isNotEmpty;
+    final List<Object?> userArg =
+        scoped ? <Object?>[activeAccountId] : <Object?>[];
     final List<Map<String, Object?>> programRows = await db.query(
       'programs',
-      where: 'deleted_at_utc IS NULL',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
     );
     final List<Map<String, Object?>> sessionRows = await db.query(
       'sessions',
-      where: 'deleted_at_utc IS NULL',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
     );
-    final List<Map<String, Object?>> setRows =
-        await db.query('set_logs', where: 'deleted_at_utc IS NULL');
-    final List<Map<String, Object?>> stateRows = await db.query('app_state');
+    final List<Map<String, Object?>> setRows = await db.query(
+      'set_logs',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
+    );
 
     if (accountRows.isEmpty &&
         settingsRows.isEmpty &&
@@ -66,8 +88,6 @@ class SqliteStore implements AtomFitStore {
       return null;
     }
 
-    final Map<String, Object?> settings =
-        settingsRows.isEmpty ? <String, Object?>{} : settingsRows.first;
     final Map<String, String> state = <String, String>{
       for (final Map<String, Object?> row in stateRows)
         (row['key'] ?? '').toString(): (row['value'] ?? '').toString(),
@@ -131,6 +151,16 @@ class SqliteStore implements AtomFitStore {
         _decodeJson(state['quizAnswers']) ?? <String, dynamic>{};
     document['showQuizBannerOnHome'] = state['showQuizBannerOnHome'] != 'false';
     document['quizStepIndex'] = int.tryParse(state['quizStepIndex'] ?? '') ?? 0;
+
+    final Object? decodedUserStates = _decodeJson(state['userStates']);
+    if (decodedUserStates is Map) {
+      document['userStates'] = <String, dynamic>{
+        for (final MapEntry<dynamic, dynamic> entry
+            in decodedUserStates.entries)
+          if (entry.key.toString().isNotEmpty)
+            entry.key.toString(): entry.value,
+      };
+    }
 
     return document;
   }
@@ -333,6 +363,18 @@ class SqliteStore implements AtomFitStore {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      final Object? userStates = document['userStates'];
+      if (userStates is Map) {
+        await txn.insert(
+          'app_state',
+          <String, Object?>{
+            'key': 'userStates',
+            'value': jsonEncode(userStates),
+            'updated_at_utc': now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
     });
   }
 

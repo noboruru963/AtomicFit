@@ -197,6 +197,7 @@ class AppSettings with RecordEnvelope {
   }
 
   AppSettings copyWith({
+    String? userId,
     bool? sensorAutoDetect,
     bool? voiceLogging,
     bool? hapticFeedback,
@@ -208,7 +209,7 @@ class AppSettings with RecordEnvelope {
   }) {
     return AppSettings(
       id: id,
-      userId: userId,
+      userId: userId ?? this.userId,
       sensorAutoDetect: sensorAutoDetect ?? this.sensorAutoDetect,
       voiceLogging: voiceLogging ?? this.voiceLogging,
       hapticFeedback: hapticFeedback ?? this.hapticFeedback,
