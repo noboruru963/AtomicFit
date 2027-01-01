@@ -44,12 +44,21 @@ class AfStrings {
   static const String loginNoAccount = "Don't have an account?";
   static const String loginCreateAccount = 'Create account';
   static const String loginError = 'Incorrect email or password';
+  static const String loginAccountNotFound =
+      'No account found for that email or username';
+  static const String loginNotFoundTitle = 'Account not found';
+  static const String loginNotFoundBody =
+      'No local account matches that email or username. Would you like to '
+      'create one? Nothing on this device has been changed.';
+  static const String loginNotFoundCreate = 'Create account';
+  static const String loginNotFoundDismiss = 'Not now';
   static const String loginWelcomeToast = 'Welcome back, {name}!';
   static const String forgotTitle = 'Forgot password?';
   static const String forgotBody =
-      "Enter your AtomicFit account email and we'll generate a local recovery token.";
-  static const String forgotSend = 'Send Reset Link';
-  static const String forgotSentToast = 'Password reset instructions sent!';
+      'AtomicFit is offline and stores accounts only on this device, so it '
+      'cannot send email or reset a password automatically. If you remember '
+      'your password, log in as usual. Otherwise create a new local account.';
+  static const String forgotClose = 'Got it';
   static const String cancel = 'Cancel';
   static const String close = 'Close';
 
@@ -74,6 +83,8 @@ class AfStrings {
   static const String registerInvalidEmail =
       'Please enter a valid email address';
   static const String registerPasswordRequired = 'Please enter a password';
+  static const String registerPasswordRule =
+      'Password must be at least 8 characters and include a letter and a number';
   static const String registerEmailTaken =
       'An account with this email already exists';
   static const String registerHasAccount = 'Already have an account?';
@@ -202,7 +213,7 @@ class AfStrings {
   static const String programsNoExercises =
       'No exercises yet. Add exercises during workout.';
   static const String programsEmpty =
-      'No programs in this category yet. Click "+ New Program" to build one!';
+      'No programs yet. Click "+ New Program" to build one!';
   static const String programsDeleteTitle = 'Delete "{name}"?';
   static const String programsDeleteBody =
       'Are you sure you want to permanently delete {name}? This action will '
@@ -239,6 +250,42 @@ class AfStrings {
   static const String programsNameRequired = 'Please enter a program name.';
   static const String programsExerciseRequired =
       'Please select at least one exercise from Discover.';
+
+  // Programs sections: My programs / Pre-existing programs / Progression
+  static const String programsSectionMine = 'My programs';
+  static const String programsSectionPreExisting = 'Pre-existing programs';
+  static const String programsSectionProgression = 'Progression';
+  static const String programsProgress = 'Progress';
+  static const String programsPreExistingIntro =
+      'Ready-made programs you can add to your plans. New programs will be '
+      'listed here as they become available.';
+  static const String programsPreExistingEmptyTitle =
+      'No pre-existing programs yet';
+  static const String programsPreExistingEmptyBody =
+      'This library is empty for now. Check back later for ready-made plans.';
+  static const String programsProgressionByExercise = 'By exercise';
+  static const String programsProgressionByProgram = 'By program';
+  static const String programsProgressionExerciseLabel = 'Exercise';
+  static const String programsProgressionProgramLabel = 'Program';
+  static const String programsProgressionWindowRecent = 'Last 12';
+  static const String programsProgressionWindowAll = 'All';
+  static const String programsProgressionMetricHint =
+      'Volume per session: weight × reps (kg)';
+  static const String programsProgressionEmpty =
+      'No workouts logged yet. Finish a workout to see your progression here.';
+  static const String programsProgressionNoExerciseData =
+      'No logged sets for "{name}" yet.';
+  static const String programsProgressionNoProgramData =
+      'No workouts logged for "{name}" yet.';
+  static const String programsProgressionLatest = 'Latest: {volume} kg';
+  static const String programsProgressionChange =
+      '{delta} kg vs previous session';
+  static const String programsProgressionSessions = '{count} sessions shown';
+  static const String programsProgressionChartSemantics =
+      'Progression chart for {name}: {count} sessions, from {first} kg to '
+      '{last} kg.';
+  static const String programsProgressionNoPrograms =
+      'No programs to chart yet. Create a program in My programs first.';
 
   // ------------------------------------------------------------ active workout
   static const String workoutCurrentExercise = 'Current Exercise';
@@ -293,6 +340,11 @@ class AfStrings {
   static const String lockWidgetEmpty =
       'Start a workout to use the lock screen widget.';
   static const String workoutFinish = 'Finish Workout';
+  static const String workoutFinishConfirmTitle = 'Finish workout?';
+  static const String workoutFinishConfirmBody =
+      'Your logged sets will be saved to History.';
+  static const String workoutFinishConfirmAction = 'Finish Workout';
+  static const String workoutAutoMicroToast = 'Saved as a micro session.';
   static const String workoutSetNumber = 'Set {number}';
   static const String workoutSetSummary = '{kg} kg × {reps} reps';
   static const String workoutVoicePlaceholder = 'type a command';
@@ -519,6 +571,28 @@ class AfStrings {
   static const String settingsLightMode = '☀️ Light Mode';
   static const String settingsDarkMode = '🌙 Dark Mode';
   static const String settingsDevice = 'Device, Timer & Sensor Preferences';
+  static const String settingsOpenOnRestEndTitle =
+      'Open AtomicFit when rest ends';
+  static const String settingsOpenOnRestEndDesc =
+      'Bring AtomicFit to the front when the rest timer finishes while you are '
+      'on the home screen, in another app, or the screen is locked.';
+  static const String settingsOpenOnRestEndExplainTitle =
+      'Open AtomicFit when rest ends?';
+  static const String settingsOpenOnRestEndExplainBody =
+      'AtomicFit needs notifications, alarms, and permission to display over '
+      'other apps so it can come to the front when your rest finishes. You can '
+      'change these later in system settings. If a permission is denied, '
+      'AtomicFit falls back to a rest-complete notification.';
+  static const String settingsOpenOnRestEndContinue = 'Continue';
+  static const String settingsOpenOnRestEndPermissionsMissing =
+      'Rest-end auto-open is on. Some permissions were not granted, so '
+      'AtomicFit will use a notification instead until they are allowed.';
+  static const String settingsAutoMicroTitle =
+      'Automatic micro session classifier';
+  static const String settingsAutoMicroDesc =
+      'Save a finished workout as a micro session when it has fewer sets than '
+      'planned, its exercises do not match the plan, and its volume is more '
+      'than 500 kg below your last session of the same program.';
   static const String settingsBellTitle = 'Timer Completion Bell Sound';
   static const String settingsBellDesc =
       'Play a bell chime when the rest timer reaches 00:00';
@@ -606,6 +680,15 @@ class AfStrings {
   static const String discoverTargetMuscles = 'Target: {muscles}';
   static const String discoverRepDbFooter = 'Exercise data by';
   static const String discoverRepDbLink = 'RepDB (repdb.co)';
+  static const String discoverDeleteTooltip = 'Delete custom exercise';
+  static const String discoverDeleteTitle = 'Delete "{name}"?';
+  static const String discoverDeleteBody =
+      'This removes "{name}" from Discover and from every program that uses '
+      'it. Your logged history stays.';
+  static const String discoverDeletedToast =
+      'Removed "{name}" from your exercises and programs.';
+  static const String discoverDeleteNotCustom =
+      'Only custom exercises can be deleted.';
 
   // ------------------------------------------------- exercise detail (new)
   static const String titleExerciseGuide = 'Exercise Guide';

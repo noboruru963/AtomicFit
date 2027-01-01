@@ -29,7 +29,8 @@ class AppAccount {
   final String email;
   final String username;
 
-  /// SHA-256 digest of `salt::password`.
+  /// PBKDF2-HMAC-SHA256 hash of the password (legacy SHA-256 hashes are
+  /// accepted once and upgraded on login).
   final String passwordHash;
 
   /// Hex encoded random salt.
@@ -87,15 +88,18 @@ class AppAccount {
     );
   }
 
-  /// The serialisable form used by the document store.
+  /// The serialisable form used by the persistence layer.
   ///
-  /// The password hash and salt are intentionally **not** part of it — they
-  /// live in the `accounts` table only.
+  /// The hash and salt are stored in the `accounts` table only. They join the
+  /// transient document because that is the carrier `SqliteStore.write` reads
+  /// when updating account rows; they never leave the local database.
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'userId': userId,
         'email': email,
         'username': username,
+        'passwordHash': passwordHash,
+        'passwordSalt': passwordSalt,
         'gender': gender,
         'dobDay': dobDay,
         'dobMonth': dobMonth,

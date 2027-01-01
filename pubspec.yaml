@@ -46,6 +46,7 @@ flutter:
     - assets/bell.mp3
     - assets/images/logo.png
     - assets/data/exercise_catalogue.json
+    - assets/fonts/OFL.txt
     - index.html
   fonts:
     - family: Inter

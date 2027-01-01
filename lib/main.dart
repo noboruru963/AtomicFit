@@ -29,6 +29,7 @@ import 'screens/settings_screen.dart';
 import 'screens/workout_complete_screen.dart';
 import 'services/notifications.dart';
 import 'services/rest_alerts.dart';
+import 'services/rest_auto_open.dart';
 import 'services/speech_to_text_source.dart';
 import 'state/app_state.dart';
 import 'strings.dart';
@@ -84,22 +85,37 @@ Future<void> _boot() async {
     // OS notifications: the live rest countdown and the planned-workout
     // reminders. Both are optional; the app works without them.
     await AfNotifications.instance.init();
+    await RestAutoOpen.instance.init();
+    final bool openRestOverOnLaunch =
+        RestAutoOpen.instance.takePendingRestEnd() ||
+            AfNotifications.instance.takePendingRestOver();
     state.restTimerNotifications = AfNotifications.instance;
     state.reminders = AfNotifications.instance;
     await state.reconcileReminders();
     await RestAlerts.instance.warmUp();
     // A "Rest over" alert posted while the app was in the background should
-    // not sit in the shade once the user is back. Only the finished alert is
-    // cleared: a countdown that is still running keeps its notification.
+    // not sit in the shade once the user is back. A native alarm is cancelled
+    // on resume because the in-app ticker owns the foreground countdown again.
+    // Only the finished alert is cleared: a countdown that is still running
+    // keeps its notification.
     _lifecycle?.dispose();
     _lifecycle = AppLifecycleListener(
-      onResume: AfNotifications.instance.cancelFinished,
+      onResume: () {
+        AfNotifications.instance.cancelFinished();
+        state.handleAppForegrounded();
+      },
+      onPause: state.handleAppBackgrounded,
     );
     // The microphone behind the voice log. It asks for access on first use and
     // reports a refusal back to the screen, which falls back to typing.
     state.speech = SpeechToTextSource();
 
-    runApp(AtomFitApp(state: state));
+    runApp(
+      AtomFitApp(
+        state: state,
+        openRestOverOnLaunch: openRestOverOnLaunch,
+      ),
+    );
   } catch (error, stackTrace) {
     debugPrint('AtomFit: startup failed ($error)\n$stackTrace');
     runApp(
@@ -112,10 +128,27 @@ Future<void> _boot() async {
   }
 }
 
-class AtomFitApp extends StatelessWidget {
-  const AtomFitApp({super.key, required this.state});
+class AtomFitApp extends StatefulWidget {
+  const AtomFitApp({
+    super.key,
+    required this.state,
+    this.openRestOverOnLaunch = false,
+  });
 
   final AppState state;
+
+  /// True when the app was cold-started by a rest-end alarm or notification.
+  final bool openRestOverOnLaunch;
+
+  @override
+  State<AtomFitApp> createState() => _AtomFitAppState();
+}
+
+class _AtomFitAppState extends State<AtomFitApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late final VoidCallback _restOverHandler = _handleRestOver;
+
+  AppState get state => widget.state;
 
   /// The screen the app opens on — the prototype routes to the login screen
   /// until a user is signed in (`renderCurrentScreen`, `index.html` 1501).
@@ -126,7 +159,54 @@ class AtomFitApp extends StatelessWidget {
   String get _initialRoute {
     if (!state.isLoggedIn) return AfScreen.login;
     if (!state.personalDetailsComplete) return AfScreen.personalDetails;
+    if (widget.openRestOverOnLaunch) return AfScreen.activeWorkout;
     return AfScreen.home;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    AfNotifications.instance.onRestOver = _restOverHandler;
+    RestAutoOpen.instance.onRestEnd = _restOverHandler;
+    final bool pending = widget.openRestOverOnLaunch ||
+        RestAutoOpen.instance.takePendingRestEnd();
+    if (pending && state.isLoggedIn && state.personalDetailsComplete) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        state.handleRestEndedByAlarm();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(AfNotifications.instance.onRestOver, _restOverHandler)) {
+      AfNotifications.instance.onRestOver = null;
+    }
+    if (identical(RestAutoOpen.instance.onRestEnd, _restOverHandler)) {
+      RestAutoOpen.instance.onRestEnd = null;
+    }
+    super.dispose();
+  }
+
+  /// A rest-end alert opened or resumed the app: show the completion
+  /// feedback and land on Active workout (like an alarm app).
+  void _handleRestOver() {
+    if (!mounted) return;
+    if (!state.isLoggedIn || !state.personalDetailsComplete) return;
+    final NavigatorState? navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      // The first frame has not been built yet; let it settle first.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleRestOver();
+      });
+      return;
+    }
+    state.handleRestEndedByAlarm();
+    navigator.pushNamedAndRemoveUntil(
+      AfScreen.activeWorkout,
+      (Route<dynamic> route) => false,
+    );
   }
 
   @override
@@ -140,6 +220,7 @@ class AtomFitApp extends StatelessWidget {
         listenable: state,
         builder: (BuildContext context, Widget? child) {
           return MaterialApp(
+            navigatorKey: _navigatorKey,
             title: AfStrings.appTitle,
             debugShowCheckedModeBanner: false,
             theme: AfTheme.light,

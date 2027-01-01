@@ -46,17 +46,39 @@ class SqliteStore implements AtomFitStore {
     );
     final List<Map<String, Object?>> settingsRows =
         await db.query('settings', limit: 1);
+    final List<Map<String, Object?>> stateRows = await db.query('app_state');
+    final Map<String, Object?> settings =
+        settingsRows.isEmpty ? <String, Object?>{} : settingsRows.first;
+    final String activeAccountId =
+        (settings['current_account_id'] ?? '').toString();
+
+    // Only the active account's program/history rows are exposed through the
+    // flat document. Other accounts stay isolated in their own snapshots
+    // (`app_state.userStates`).
+    final bool scoped = activeAccountId.isNotEmpty;
+    final List<Object?> userArg =
+        scoped ? <Object?>[activeAccountId] : <Object?>[];
     final List<Map<String, Object?>> programRows = await db.query(
       'programs',
-      where: 'deleted_at_utc IS NULL',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
     );
     final List<Map<String, Object?>> sessionRows = await db.query(
       'sessions',
-      where: 'deleted_at_utc IS NULL',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
     );
-    final List<Map<String, Object?>> setRows =
-        await db.query('set_logs', where: 'deleted_at_utc IS NULL');
-    final List<Map<String, Object?>> stateRows = await db.query('app_state');
+    final List<Map<String, Object?>> setRows = await db.query(
+      'set_logs',
+      where: scoped
+          ? 'deleted_at_utc IS NULL AND user_id = ?'
+          : 'deleted_at_utc IS NULL',
+      whereArgs: scoped ? userArg : null,
+    );
 
     if (accountRows.isEmpty &&
         settingsRows.isEmpty &&
@@ -66,8 +88,6 @@ class SqliteStore implements AtomFitStore {
       return null;
     }
 
-    final Map<String, Object?> settings =
-        settingsRows.isEmpty ? <String, Object?>{} : settingsRows.first;
     final Map<String, String> state = <String, String>{
       for (final Map<String, Object?> row in stateRows)
         (row['key'] ?? '').toString(): (row['value'] ?? '').toString(),
@@ -111,6 +131,9 @@ class SqliteStore implements AtomFitStore {
       'lockscreenWidget': (settings['lockscreen_widget'] as int? ?? 1) == 1,
       'bellSound': (settings['bell_sound'] as int? ?? 1) == 1,
       'restNotifications': (settings['rest_notifications'] as int? ?? 1) == 1,
+      'openAppOnRestEnd': (settings['open_app_on_rest_end'] as int? ?? 0) == 1,
+      'autoMicroClassifier':
+          (settings['auto_micro_classifier'] as int? ?? 0) == 1,
       'createdAtUtc': (settings['created_at_utc'] ?? '').toString(),
       'updatedAtUtc': (settings['updated_at_utc'] ?? '').toString(),
       'deletedAtUtc': settings['deleted_at_utc'],
@@ -128,6 +151,16 @@ class SqliteStore implements AtomFitStore {
         _decodeJson(state['quizAnswers']) ?? <String, dynamic>{};
     document['showQuizBannerOnHome'] = state['showQuizBannerOnHome'] != 'false';
     document['quizStepIndex'] = int.tryParse(state['quizStepIndex'] ?? '') ?? 0;
+
+    final Object? decodedUserStates = _decodeJson(state['userStates']);
+    if (decodedUserStates is Map) {
+      document['userStates'] = <String, dynamic>{
+        for (final MapEntry<dynamic, dynamic> entry
+            in decodedUserStates.entries)
+          if (entry.key.toString().isNotEmpty)
+            entry.key.toString(): entry.value,
+      };
+    }
 
     return document;
   }
@@ -191,6 +224,15 @@ class SqliteStore implements AtomFitStore {
         return stored is int ? stored == 1 : true;
       }
 
+      /// Like [flag] but a value that is missing from both the document and
+      /// the stored row falls back to `false` (opt-in settings).
+      bool flagOff(String key, String column) {
+        final Object? value = settings[key];
+        if (value is bool) return value;
+        final Object? stored = storedSettings[column];
+        return stored is int && stored == 1;
+      }
+
       bool documentFlag(String key, String column, {bool fallback = false}) {
         final Object? value = document[key];
         if (value is bool) return value;
@@ -214,6 +256,10 @@ class SqliteStore implements AtomFitStore {
           'bell_sound': flag('bellSound', 'bell_sound') ? 1 : 0,
           'rest_notifications':
               flag('restNotifications', 'rest_notifications') ? 1 : 0,
+          'open_app_on_rest_end':
+              flagOff('openAppOnRestEnd', 'open_app_on_rest_end') ? 1 : 0,
+          'auto_micro_classifier':
+              flagOff('autoMicroClassifier', 'auto_micro_classifier') ? 1 : 0,
           'is_dark_mode': documentFlag('isDarkMode', 'is_dark_mode') ? 1 : 0,
           'is_logged_in': documentFlag('isLoggedIn', 'is_logged_in') ? 1 : 0,
           'current_account_id': currentAccountId,
@@ -317,6 +363,18 @@ class SqliteStore implements AtomFitStore {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      final Object? userStates = document['userStates'];
+      if (userStates is Map) {
+        await txn.insert(
+          'app_state',
+          <String, Object?>{
+            'key': 'userStates',
+            'value': jsonEncode(userStates),
+            'updated_at_utc': now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
     });
   }
 
@@ -334,6 +392,7 @@ class SqliteStore implements AtomFitStore {
         'id': id,
         'user_id': (session['userId'] ?? '').toString(),
         'name': (session['name'] ?? '').toString(),
+        'program_id': (session['programId'] ?? '').toString(),
         'type': (session['type'] ?? 'full').toString(),
         'date_label': (session['dateLabel'] ?? '').toString(),
         'day_of_month': (session['dayOfMonth'] as num?)?.toInt() ?? 1,
@@ -420,6 +479,7 @@ class SqliteStore implements AtomFitStore {
       'id': (row['id'] ?? '').toString(),
       'userId': (row['user_id'] ?? '').toString(),
       'name': (row['name'] ?? '').toString(),
+      'programId': (row['program_id'] ?? '').toString(),
       'type': (row['type'] ?? 'full').toString(),
       'dateLabel': (row['date_label'] ?? '').toString(),
       'dayOfMonth': (row['day_of_month'] as num?)?.toInt() ?? 1,

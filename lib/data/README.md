@@ -17,10 +17,16 @@ document contract on top of the relational tables:
 | `programs`         | `programs`                                |
 | `history`          | `sessions` + `set_logs`                   |
 | `activeWorkout`    | `app_state` (key/value)                   |
+| `userStates`       | `app_state` JSON: per-account snapshots   |
 | `catalogue`        | `exercises` (via `ExerciseRepository`)    |
 
-* **Accounts** store a salted SHA-256 hash (`password_hash` + `password_salt`),
-  never a plain-text password.
+* **Accounts** store a salted PBKDF2-HMAC-SHA256 hash
+  (`password_hash` + `password_salt`), never a plain-text password. Legacy
+  single-round SHA-256 hashes are verified once and rehashed on login.
+* **Per-account data** is stored in `app_state.userStates` keyed by account id.
+  Flat `programs`, `history` and `set_logs` rows mirror the active account for
+  backwards compatibility; `SqliteStore.read()` filters them by
+  `settings.current_account_id`, so accounts never share history.
 * The **exercise catalogue** is the 650 record RepDB dataset, bundled as
   `assets/data/exercise_catalogue.json` and imported once on first launch
   (`DatabaseBootstrap.ensureCatalogue`). `ExerciseRepository` answers the
@@ -42,7 +48,7 @@ lib/data/
 │  ├─ exercise_repository.dart catalogue queries (search, filters, paging)
 │  ├─ catalogue.dart          pure label/format/search rules
 │  ├─ catalogue_loader.dart   asset -> Exercise records
-│  ├─ password_hasher.dart    salted password hashing
+│  ├─ password_hasher.dart    PBKDF2 password hashing + legacy upgrade
 │  ├─ legacy_migration.dart   the previous JSON blob -> the database
 │  └─ bootstrap.dart          first-run catalogue import
 ├─ seed_data.dart             demo programs, history and quiz questions
@@ -59,6 +65,7 @@ lib/data/
   "programs":  [ /* Program[]    */ ],
   "history":   [ /* WorkoutSession[] */ ],
   "activeWorkout": { /* ActiveWorkout */ },
+  "userStates": { /* accountId -> per-account snapshot */ },
   "isDarkMode": false,
   "isProgramAdjusted": false,
   "adjustmentFactor": 0.9

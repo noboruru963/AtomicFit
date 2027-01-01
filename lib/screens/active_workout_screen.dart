@@ -213,6 +213,41 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     state.removeLoggedSets(group.sets.map((LoggedSet set) => set.id));
   }
 
+  /// Asks before finishing a workout with logged sets, then saves it.
+  ///
+  /// A workout with no logged sets keeps the existing toast and stays on the
+  /// screen; there is nothing to confirm or save.
+  Future<void> _confirmFinishWorkout(AppState state) async {
+    if (state.activeWorkout.sets.isEmpty) {
+      state.finishActiveWorkout();
+      return;
+    }
+    final bool? confirmed = await AfDialog.show<bool>(
+      context,
+      title: AfStrings.workoutFinishConfirmTitle,
+      body: Text(
+        AfStrings.workoutFinishConfirmBody,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      actions: <Widget>[
+        AfButton(
+          label: AfStrings.cancel,
+          variant: AfButtonVariant.secondary,
+          size: AfButtonSize.compact,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        AfButton(
+          label: AfStrings.workoutFinishConfirmAction,
+          size: AfButtonSize.compact,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+    if (state.finishActiveWorkout() == null) return;
+    Navigator.of(context).pushReplacementNamed(AfScreen.workoutComplete);
+  }
+
   /// Opens the selected exercise's guide. The dropdown carries an exercise id
   /// when it came from the catalogue; otherwise the name is matched against
   /// the loaded catalogue, so seeded programs work too.
@@ -717,11 +752,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                             label: AfStrings.workoutFinish,
                             size: AfButtonSize.large,
                             expand: true,
-                            onPressed: () {
-                              if (state.finishActiveWorkout() == null) return;
-                              Navigator.of(context).pushReplacementNamed(
-                                  AfScreen.workoutComplete);
-                            },
+                            onPressed: () => _confirmFinishWorkout(state),
                           ),
                         ),
                       ),

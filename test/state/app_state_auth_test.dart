@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:atomfit/data/store.dart';
 import 'package:atomfit/models/app_account.dart';
+import 'package:atomfit/models/app_models.dart';
 import 'package:atomfit/state/app_state.dart';
+import 'package:atomfit/strings.dart';
 
 class _MemoryStore implements AtomFitStore {
   Map<String, dynamic>? data;
@@ -67,7 +69,8 @@ void main() {
   });
 
   test('registering creates an account that needs personal details', () async {
-    final AppState state = await _freshState();
+    final _MemoryStore store = _MemoryStore();
+    final AppState state = await _freshState(store);
     final String? error = state.registerAccount(
       email: 'new@example.com',
       password: 'secret123',
@@ -80,9 +83,12 @@ void main() {
           (AppAccount account) => account.email == 'new@example.com',
         ),
         isTrue);
+    await state.persist();
 
-    // The account can sign in again with its own password.
-    final AppState second = await _freshState();
+    // The account can sign out, restart and sign in again with its password.
+    final AppState second = await _freshState(store);
+    expect(second.isLoggedIn, isTrue);
+    second.logout();
     expect(
       second.login(identifier: 'new@example.com', password: 'secret123'),
       isNull,
@@ -94,21 +100,105 @@ void main() {
     state.registerAccount(email: 'new@example.com', password: 'secret123');
     final String? error = state.registerAccount(
       email: 'new@example.com',
-      password: 'other',
+      password: 'other123',
     );
-    expect(error, isNotNull);
+    expect(error, AfStrings.registerEmailTaken);
   });
 
-  test('an invalid e-mail is rejected', () async {
+  test('an invalid e-mail or weak password is rejected', () async {
     final AppState state = await _freshState();
     expect(
       state.registerAccount(email: 'not-an-email', password: 'secret123'),
-      isNotNull,
+      AfStrings.registerInvalidEmail,
     );
     expect(
       state.registerAccount(email: 'a@b.com', password: ''),
-      isNotNull,
+      AfStrings.registerPasswordRequired,
     );
+    expect(
+      state.registerAccount(email: 'a@b.com', password: 'abc123'),
+      AfStrings.registerPasswordRule,
+    );
+    expect(
+      state.registerAccount(email: 'a@b.com', password: 'abcdefgh'),
+      AfStrings.registerPasswordRule,
+    );
+    expect(
+      state.registerAccount(email: 'a@b.com', password: '12345678'),
+      AfStrings.registerPasswordRule,
+    );
+  });
+
+  test('an unknown sign-in never auto-registers an account', () async {
+    final AppState state = await _freshState();
+    final int accountCount = state.accounts.length;
+    final List<WorkoutSession> historyBefore =
+        List<WorkoutSession>.from(state.history);
+
+    final String? error = state.login(
+      identifier: 'ghost@example.com',
+      password: 'secret123',
+    );
+
+    expect(error, AfStrings.loginAccountNotFound);
+    expect(state.isLoggedIn, isFalse);
+    expect(state.accounts, hasLength(accountCount));
+    expect(state.accounts.any((AppAccount a) => a.email == 'ghost@example.com'),
+        isFalse);
+    expect(state.history, hasLength(historyBefore.length));
+  });
+
+  test('registering keeps the previous account history intact', () async {
+    final _MemoryStore store = _MemoryStore();
+    final AppState state = await _freshState(store);
+    final List<String> alexHistoryIds =
+        state.history.map((WorkoutSession s) => s.id).toList();
+    expect(alexHistoryIds, hasLength(4));
+
+    state.registerAccount(email: 'new@example.com', password: 'secret123');
+    expect(state.history, isEmpty, reason: 'a new account starts empty');
+    expect(state.programs, hasLength(7));
+    expect(
+      state.programs.every((Program p) => p.userId == state.user.id),
+      isTrue,
+    );
+    await state.persist();
+
+    final AppState restart = await _freshState(store);
+    expect(restart.user.email, 'new@example.com');
+    expect(restart.history, isEmpty);
+
+    restart.logout();
+    expect(
+      restart.login(identifier: 'alex@example.com', password: 'password123'),
+      isNull,
+    );
+    expect(
+      restart.history.map((WorkoutSession s) => s.id).toList(),
+      alexHistoryIds,
+    );
+
+    restart.logout();
+    expect(
+      restart.login(identifier: 'new@example.com', password: 'secret123'),
+      isNull,
+    );
+    expect(restart.history, isEmpty);
+    expect(restart.programs, hasLength(7));
+  });
+
+  test('an empty history is not replaced by demo history on restore', () async {
+    final _MemoryStore store = _MemoryStore();
+    final AppState first = await _freshState(store);
+    first.registerAccount(email: 'empty@example.com', password: 'secret123');
+    expect(first.history, isEmpty);
+    await first.persist();
+
+    final AppState second = await _freshState(store);
+    expect(second.user.email, 'empty@example.com');
+    expect(second.history, isEmpty);
+    expect(second.programs.every((Program p) => p.userId == second.user.id),
+        isTrue);
   });
 
   test('saving the personal details completes the account', () async {

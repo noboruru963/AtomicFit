@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- Fire rest-timer and workout reminders on time. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Alarm-style full-screen rest-over alert on Android 14+. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- Start Active workout from the rest-end alarm on unlocked phones. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- Voice log: turn what the user says into a set (speech_to_text). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Rest-over haptics and the vibrating notification channel. -->
@@ -50,6 +54,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Native rest-end alarm: brings Active workout to the front. -->
+        <receiver
+            android:name=".RestEndReceiver"
+            android:exported="false" />
         <!-- flutter_local_notifications: deliver scheduled reminders. -->
         <receiver
             android:exported="false"

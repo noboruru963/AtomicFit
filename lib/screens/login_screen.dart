@@ -31,7 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final AppState state = AfAppScope.of(context);
     final String identifier = _email.text.trim();
     final String password = _password.text;
@@ -47,6 +47,9 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (error != null) {
       setState(() => _error = error);
+      if (error == AfStrings.loginAccountNotFound) {
+        await _showAccountNotFound();
+      }
       return;
     }
 
@@ -56,13 +59,42 @@ class _LoginScreenState extends State<LoginScreen> {
         'name': state.user.username.isEmpty ? identifier : state.user.username,
       }),
     );
+    if (!mounted) return;
     Navigator.of(context).pushReplacementNamed(
       state.personalDetailsComplete ? AfScreen.home : AfScreen.personalDetails,
     );
   }
 
+  /// Offers creating a local account instead of silently registering the
+  /// unknown sign-in identifier (which used to overwrite the current history).
+  Future<void> _showAccountNotFound() async {
+    await AfDialog.show<void>(
+      context,
+      title: AfStrings.loginNotFoundTitle,
+      body: Text(
+        AfStrings.loginNotFoundBody,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+      actions: <Widget>[
+        AfButton(
+          label: AfStrings.loginNotFoundDismiss,
+          variant: AfButtonVariant.secondary,
+          size: AfButtonSize.compact,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AfButton(
+          label: AfStrings.loginNotFoundCreate,
+          size: AfButtonSize.compact,
+          onPressed: () {
+            Navigator.of(context).pop();
+            Navigator.of(context).pushReplacementNamed(AfScreen.register);
+          },
+        ),
+      ],
+    );
+  }
+
   Future<void> _forgotPassword() async {
-    final AppState state = AfAppScope.of(context);
     await AfDialog.show<void>(
       context,
       title: AfStrings.forgotTitle,
@@ -72,18 +104,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       actions: <Widget>[
         AfButton(
-          label: AfStrings.cancel,
-          variant: AfButtonVariant.secondary,
+          label: AfStrings.forgotClose,
           size: AfButtonSize.compact,
           onPressed: () => Navigator.of(context).pop(),
-        ),
-        AfButton(
-          label: AfStrings.forgotSend,
-          size: AfButtonSize.compact,
-          onPressed: () {
-            Navigator.of(context).pop();
-            state.showToast(AfStrings.forgotSentToast, kind: ToastKind.info);
-          },
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app/shell.dart';
+import '../services/notifications.dart';
 import '../services/rest_alerts.dart';
 import '../state/app_state.dart';
 import '../strings.dart';
@@ -313,6 +314,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           AfSettingRow(
+            title: AfStrings.settingsOpenOnRestEndTitle,
+            description: AfStrings.settingsOpenOnRestEndDesc,
+            trailing: AfToggle(
+              value: state.settings.openAppOnRestEnd,
+              onChanged: (_) => _toggleOpenOnRestEnd(state),
+            ),
+          ),
+          const SizedBox(height: 12),
+          AfSettingRow(
+            title: AfStrings.settingsAutoMicroTitle,
+            description: AfStrings.settingsAutoMicroDesc,
+            trailing: AfToggle(
+              value: state.settings.autoMicroClassifier,
+              onChanged: (_) =>
+                  state.toggleDeviceSetting('autoMicroClassifier'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          AfSettingRow(
             title: AfStrings.settingsBellTitle,
             description: AfStrings.settingsBellDesc,
             trailing: AfToggle(
@@ -353,6 +373,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  /// Turns the rest-end auto-open preference on after explaining the Android
+  /// permissions it needs, then requests them. A refusal is not fatal: the
+  /// feature degrades to the normal rest-over notification.
+  Future<void> _toggleOpenOnRestEnd(AppState state) async {
+    if (state.settings.openAppOnRestEnd) {
+      state.toggleDeviceSetting('openAppOnRestEnd');
+      return;
+    }
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text(AfStrings.settingsOpenOnRestEndExplainTitle),
+        content: const Text(AfStrings.settingsOpenOnRestEndExplainBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(AfStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(AfStrings.settingsOpenOnRestEndContinue),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    state.toggleDeviceSetting('openAppOnRestEnd');
+    await AfNotifications.instance.requestAutoOpenPermissions();
+    if (!mounted) return;
+    final bool allGranted =
+        await AfNotifications.instance.allAutoOpenPermissionsGranted();
+    if (!mounted) return;
+    if (!allGranted) {
+      state.showToast(
+        AfStrings.settingsOpenOnRestEndPermissionsMissing,
+        kind: ToastKind.info,
+      );
+    }
   }
 
   // ----------------------------------------------------------------- about

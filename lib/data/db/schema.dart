@@ -106,6 +106,7 @@ CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL DEFAULT '',
+  program_id TEXT NOT NULL DEFAULT '',
   type TEXT NOT NULL DEFAULT 'full',
   date_label TEXT NOT NULL DEFAULT '',
   day_of_month INTEGER NOT NULL DEFAULT 1,
@@ -148,6 +149,8 @@ CREATE TABLE settings (
   lockscreen_widget INTEGER NOT NULL DEFAULT 1,
   bell_sound INTEGER NOT NULL DEFAULT 1,
   rest_notifications INTEGER NOT NULL DEFAULT 1,
+  open_app_on_rest_end INTEGER NOT NULL DEFAULT 0,
+  auto_micro_classifier INTEGER NOT NULL DEFAULT 0,
   is_dark_mode INTEGER NOT NULL DEFAULT 0,
   is_logged_in INTEGER NOT NULL DEFAULT 0,
   current_account_id TEXT,
@@ -184,6 +187,12 @@ const List<String> kCreateIndexes = <String>[
 /// * step 0 — creates every table (see [kCreateStatements]).
 /// * step 1 — BA-011, renames the back exercise to "Lat pulldown".
 /// * step 2 — adds the personal workout note to `sessions`.
+/// * step 3 — adds `program_id` to `sessions` (program progression graphs) and
+///   backfills it from the program name for sessions logged before it existed.
+/// * step 4 — adds `auto_micro_classifier` to `settings` (Preferences toggle,
+///   off by default for existing installs).
+/// * step 5 — adds `open_app_on_rest_end` to `settings` (Preferences toggle,
+///   off by default for existing installs).
 ///
 /// A fresh install runs only [kCreateStatements], so any column added by a
 /// later step must also exist in the matching `CREATE TABLE` above.
@@ -224,6 +233,44 @@ UPDATE app_state
   // on the session. Older rows read back as "no note" thanks to the default.
   <String>[
     "ALTER TABLE sessions ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+  ],
+
+  // Step 4 — sessions remember the program they came from so the Progression
+  // view can chart one program. Existing rows keep the program whose name
+  // matches the session name (or its "Name (…)" prefix, as in the seeded
+  // micro sessions); anything else stays unattributed and simply does not
+  // appear in program graphs.
+  <String>[
+    "ALTER TABLE sessions ADD COLUMN program_id TEXT NOT NULL DEFAULT ''",
+    '''
+UPDATE sessions
+   SET program_id = COALESCE(
+     (SELECT id FROM programs
+       WHERE programs.name = sessions.name
+         AND programs.deleted_at_utc IS NULL
+       LIMIT 1),
+     (SELECT id FROM programs
+       WHERE sessions.name LIKE programs.name || ' (%'
+         AND programs.deleted_at_utc IS NULL
+       LIMIT 1),
+     '')
+ WHERE program_id = ''
+   AND type != 'stitched'
+   AND deleted_at_utc IS NULL
+''',
+  ],
+
+  // Step 5 — Preferences toggle for the automatic micro session classifier.
+  // Existing installs start with the option off, so their behaviour is
+  // unchanged until the user turns it on.
+  <String>[
+    "ALTER TABLE settings ADD COLUMN auto_micro_classifier INTEGER NOT NULL DEFAULT 0",
+  ],
+
+  // Step 6 — Preferences toggle for opening AtomicFit when the rest timer
+  // ends in the background. Existing installs start with it off.
+  <String>[
+    "ALTER TABLE settings ADD COLUMN open_app_on_rest_end INTEGER NOT NULL DEFAULT 0",
   ],
 ];
 

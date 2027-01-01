@@ -149,6 +149,8 @@ class AppSettings with RecordEnvelope {
     required this.lockscreenWidget,
     required this.bellSound,
     required this.restNotifications,
+    required this.openAppOnRestEnd,
+    required this.autoMicroClassifier,
     required this.createdAtUtc,
     required this.updatedAtUtc,
     this.deletedAtUtc,
@@ -162,6 +164,16 @@ class AppSettings with RecordEnvelope {
   final bool lockscreenWidget;
   final bool bellSound;
   final bool restNotifications;
+
+  /// Whether AtomicFit comes to the foreground when the rest timer finishes
+  /// while the app is in the background. Off by default; the user enables it
+  /// in Preferences.
+  final bool openAppOnRestEnd;
+
+  /// Whether finishing a workout that matches the micro-session rule saves it
+  /// as a micro session. Off by default; the user enables it in Preferences.
+  final bool autoMicroClassifier;
+
   final String createdAtUtc;
   final String updatedAtUtc;
   final String? deletedAtUtc;
@@ -177,28 +189,35 @@ class AppSettings with RecordEnvelope {
       lockscreenWidget: true,
       bellSound: true,
       restNotifications: true,
+      openAppOnRestEnd: false,
+      autoMicroClassifier: false,
       createdAtUtc: now,
       updatedAtUtc: now,
     );
   }
 
   AppSettings copyWith({
+    String? userId,
     bool? sensorAutoDetect,
     bool? voiceLogging,
     bool? hapticFeedback,
     bool? lockscreenWidget,
     bool? bellSound,
     bool? restNotifications,
+    bool? openAppOnRestEnd,
+    bool? autoMicroClassifier,
   }) {
     return AppSettings(
       id: id,
-      userId: userId,
+      userId: userId ?? this.userId,
       sensorAutoDetect: sensorAutoDetect ?? this.sensorAutoDetect,
       voiceLogging: voiceLogging ?? this.voiceLogging,
       hapticFeedback: hapticFeedback ?? this.hapticFeedback,
       lockscreenWidget: lockscreenWidget ?? this.lockscreenWidget,
       bellSound: bellSound ?? this.bellSound,
       restNotifications: restNotifications ?? this.restNotifications,
+      openAppOnRestEnd: openAppOnRestEnd ?? this.openAppOnRestEnd,
+      autoMicroClassifier: autoMicroClassifier ?? this.autoMicroClassifier,
       createdAtUtc: createdAtUtc,
       updatedAtUtc: _nowIso(),
       deletedAtUtc: deletedAtUtc,
@@ -214,6 +233,8 @@ class AppSettings with RecordEnvelope {
         'lockscreenWidget': lockscreenWidget,
         'bellSound': bellSound,
         'restNotifications': restNotifications,
+        'openAppOnRestEnd': openAppOnRestEnd,
+        'autoMicroClassifier': autoMicroClassifier,
         'createdAtUtc': createdAtUtc,
         'updatedAtUtc': updatedAtUtc,
         'deletedAtUtc': deletedAtUtc,
@@ -228,6 +249,8 @@ class AppSettings with RecordEnvelope {
         lockscreenWidget: json['lockscreenWidget'] == true,
         bellSound: json['bellSound'] == true,
         restNotifications: json['restNotifications'] == true,
+        openAppOnRestEnd: json['openAppOnRestEnd'] == true,
+        autoMicroClassifier: json['autoMicroClassifier'] == true,
         createdAtUtc: (json['createdAtUtc'] ?? _nowIso()).toString(),
         updatedAtUtc: (json['updatedAtUtc'] ?? _nowIso()).toString(),
         deletedAtUtc: json['deletedAtUtc']?.toString(),
@@ -749,6 +772,7 @@ class WorkoutSession with RecordEnvelope {
     required this.setsDetail,
     required this.createdAtUtc,
     required this.updatedAtUtc,
+    this.programId = '',
     this.note = '',
     this.children = const <WorkoutSession>[],
     this.deletedAtUtc,
@@ -757,6 +781,10 @@ class WorkoutSession with RecordEnvelope {
   final String id;
   final String userId;
   final String name;
+
+  /// The program the workout was started from, or empty for an empty workout
+  /// and for stitched parents (their children keep their own program).
+  final String programId;
 
   /// `full` | `micro` | `stitched`. See [isMicro] / [isStitched].
   final String type;
@@ -801,6 +829,7 @@ class WorkoutSession with RecordEnvelope {
         id: id,
         userId: userId,
         name: name,
+        programId: programId,
         type: type,
         dateLabel: dateLabel,
         dayOfMonth: dayOfMonth,
@@ -822,6 +851,7 @@ class WorkoutSession with RecordEnvelope {
         'id': id,
         'userId': userId,
         'name': name,
+        'programId': programId,
         'type': type,
         'dateLabel': dateLabel,
         'dayOfMonth': dayOfMonth,
@@ -843,6 +873,7 @@ class WorkoutSession with RecordEnvelope {
         id: (json['id'] ?? '').toString(),
         userId: (json['userId'] ?? 'u_alex_01').toString(),
         name: (json['name'] ?? 'Workout').toString(),
+        programId: (json['programId'] ?? '').toString(),
         type: (json['type'] ?? 'full').toString(),
         dateLabel: (json['dateLabel'] ?? '').toString(),
         dayOfMonth: _toInt(json['dayOfMonth'], 1),

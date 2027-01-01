@@ -1,0 +1,11 @@
+# Copy this file to android/key.properties (ignored by git) and fill in the
+# values for your own upload/release keystore. Do not commit the real file or
+# the keystore itself.
+#
+# The same values can be supplied through environment variables instead:
+#   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+storePassword=replace-with-keystore-password
+keyPassword=replace-with-key-password
+keyAlias=upload
+storeFile=/absolute/path/to/upload-keystore.jks
