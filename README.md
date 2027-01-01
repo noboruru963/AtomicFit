@@ -49,7 +49,7 @@ lib/
 ├─ models/         plain immutable records with a JSON envelope
 ├─ screens/        one file per screen
 ├─ services/       notifications, rest auto-open, speech source, validation
-├─ state/          AppState plus pure rules (calendar, progression, quiz, voice)
+├─ state/          AppState core + feature part files and pure rules (calendar, progression, quiz, voice)
 ├─ strings.dart    every user-facing string
 ├─ theme/          colours, typography, shapes
 └─ widgets/        the shared widget set
@@ -58,6 +58,14 @@ lib/
 Dependency direction: `screens → state → data → models`. The UI never talks to
 the database directly, and the persistence seam (`AtomFitStore` +
 `ExerciseRepository`) is what a later Firebase backend would implement.
+
+`lib/state/app_state.dart` keeps the persisted fields, setup, persistence, toast
+and lifecycle methods. Feature actions live in focused part files on the same
+library (`app_state_accounts.dart`, `app_state_settings.dart`,
+`app_state_programs.dart`, `app_state_workout.dart`, `app_state_history.dart`,
+`app_state_scheduling.dart`, `app_state_quiz.dart`, `app_state_catalogue.dart`,
+`app_state_rest_timer.dart`). They extend the same `AppState` API, so screens do
+not change.
 
 ## The database
 
