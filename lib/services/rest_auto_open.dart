@@ -15,7 +15,7 @@ class RestAutoOpen {
   static final RestAutoOpen instance = RestAutoOpen._();
 
   static const MethodChannel _channel =
-      MethodChannel('com.example.atomfit/rest_auto_open');
+      MethodChannel('com.atomfit.app/rest_auto_open');
 
   bool _initialized = false;
   bool _pendingRestEnd = false;

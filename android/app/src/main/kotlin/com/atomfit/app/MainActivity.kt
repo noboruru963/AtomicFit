@@ -1,4 +1,4 @@
-package com.example.atomfit
+package com.atomfit.app
 
 import android.app.AlarmManager
 import android.app.KeyguardManager
@@ -17,9 +17,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
-        const val CHANNEL = "com.example.atomfit/rest_auto_open"
-        const val EXTRA_REST_END = "com.example.atomfit.REST_END"
-        const val EXTRA_EXERCISE = "com.example.atomfit.REST_EXERCISE"
+        const val CHANNEL = "com.atomfit.app/rest_auto_open"
+        const val EXTRA_REST_END = "com.atomfit.app.REST_END"
+        const val EXTRA_EXERCISE = "com.atomfit.app.REST_EXERCISE"
         private const val OVERLAY_REQUEST_CODE = 49021
     }
 

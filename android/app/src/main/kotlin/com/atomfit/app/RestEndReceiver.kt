@@ -1,4 +1,4 @@
-package com.example.atomfit
+package com.atomfit.app
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -11,7 +11,7 @@ import android.util.Log
 /// installations where that permission was not granted.
 class RestEndReceiver : BroadcastReceiver() {
     companion object {
-        const val ACTION_REST_END = "com.example.atomfit.action.REST_END"
+        const val ACTION_REST_END = "com.atomfit.app.action.REST_END"
         const val REQUEST_CODE = 49020
         private const val TAG = "RestEndReceiver"
     }

@@ -6,8 +6,7 @@ import 'package:atomfit/services/rest_auto_open.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const MethodChannel channel =
-      MethodChannel('com.example.atomfit/rest_auto_open');
+  const MethodChannel channel = MethodChannel('com.atomfit.app/rest_auto_open');
 
   test('native bridge consumes launch intent and forwards scheduling calls',
       () async {
